@@ -1,6 +1,6 @@
 {
   "name": "@marianmeres/bulk-email",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Folder-driven, idempotent mail-merge for small lists: plain-text templates, a CSV and a .env in one directory, serial SMTP sends with a delay, and an append-only JSONL ledger that makes re-runs safe. Library and bulk-email CLI.",
   "license": "MIT",
   "author": "Marian Meres",
