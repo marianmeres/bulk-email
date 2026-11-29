@@ -76,13 +76,13 @@
   "dependencies": {
     "@marianmeres/cli-status-line": "^0.3.0",
     "@marianmeres/interpolate": "^1.3.0",
-    "@marianmeres/parse-boolean": "^2.1.0",
+    "@marianmeres/parse-boolean": "^2.2.0",
     "@marianmeres/parse-csv": "^1.3.0",
-    "@marianmeres/send-email": "^1.2.0"
+    "@marianmeres/send-email": "^1.3.0"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.8",
-    "@types/node": "^26.6.6",
+    "@biomejs/biome": "^2.6.9",
+    "@types/node": "^26.6.11",
     "typescript": "^7.0.2"
   }
 }
