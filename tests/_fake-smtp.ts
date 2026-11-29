@@ -22,6 +22,11 @@ export interface FakeSmtpServer {
 	 * `DATA` terminator. Default: accept everything.
 	 */
 	failIf: (envelope: { from: string; to: string[] }) => boolean;
+	/**
+	 * Awaited before the reply to a message's `DATA` terminator, so a test can hold
+	 * a send in flight. Default: none (reply at once).
+	 */
+	holdData?: () => Promise<void>;
 	close(): Promise<void>;
 }
 
@@ -47,19 +52,23 @@ export async function startFakeSmtp(): Promise<FakeSmtpServer> {
 		socket.on("close", () => sockets.delete(socket));
 		socket.on("data", (chunk: string) => {
 			buf += chunk;
-			let idx: number;
-			while ((idx = buf.indexOf("\r\n")) >= 0) {
+			for (let idx = buf.indexOf("\r\n"); idx >= 0; idx = buf.indexOf("\r\n")) {
 				const line = buf.slice(0, idx);
 				buf = buf.slice(idx + 2);
 				if (inData) {
 					if (line === ".") {
 						inData = false;
-						if (server.failIf({ from, to })) {
-							write("451 4.3.0 Temporary failure, try again");
-						} else {
-							messages.push({ from, to, data: data.join("\r\n") });
-							write("250 2.0.0 OK queued");
-						}
+						const message = { from, to, data: data.join("\r\n") };
+						const reply = () => {
+							if (server.failIf({ from: message.from, to: message.to })) {
+								write("451 4.3.0 Temporary failure, try again");
+							} else {
+								messages.push(message);
+								write("250 2.0.0 OK queued");
+							}
+						};
+						if (server.holdData) void server.holdData().then(reply);
+						else reply();
 						from = "";
 						to = [];
 						data = [];

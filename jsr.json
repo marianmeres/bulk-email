@@ -1,0 +1,32 @@
+{
+  "name": "@marianmeres/bulk-email",
+  "exports": "./src/main.ts",
+  "imports": {
+    "@marianmeres/cli-status-line": "jsr:@marianmeres/cli-status-line@^0.3.0",
+    "@marianmeres/interpolate": "jsr:@marianmeres/interpolate@^1.3.0",
+    "@marianmeres/parse-boolean": "jsr:@marianmeres/parse-boolean@^2.1.0",
+    "@marianmeres/parse-csv": "jsr:@marianmeres/parse-csv@^1.3.0",
+    "@marianmeres/send-email": "jsr:@marianmeres/send-email@^1.2.0"
+  },
+  "nodeModulesDir": "none",
+  "compilerOptions": {
+    "lib": ["deno.window"]
+  },
+  "minimumDependencyAge": {
+    "exclude": ["jsr:@marianmeres/*", "npm:@marianmeres/*"]
+  },
+  "publish": {
+    "include": [
+      "src/**/*.ts",
+      "examples/campaign/**",
+      "examples/campaign/.env.example",
+      "README.md",
+      "API.md",
+      "AGENTS.md",
+      "CLAUDE.md",
+      "LICENSE",
+      "mcp-include.txt"
+    ],
+    "exclude": ["src/bin.ts"]
+  }
+}

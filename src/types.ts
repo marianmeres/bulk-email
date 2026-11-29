@@ -4,7 +4,7 @@
  * A **campaign** is a directory of plain-text files: a subject template, a
  * body template (text, optionally HTML too), a CSV of recipients, and a
  * tool-written JSONL **ledger** that makes re-runs idempotent. Everything here
- * is runtime-agnostic — file I/O lives in the Deno-only modules.
+ * is runtime-agnostic — file I/O lives in `campaign-fs.ts` and the CLI.
  *
  * @module
  */

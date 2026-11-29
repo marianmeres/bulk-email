@@ -1,13 +1,16 @@
 /**
  * First-class CLI for `@marianmeres/bulk-email`.
  *
+ * From npm it is the `bulk-email` bin (`bin.ts`); from JSR, the bare module
+ * entrypoint (`main.ts`):
+ *
  * ```bash
- * deno run -A jsr:@marianmeres/bulk-email send ./my-campaign
+ * npx @marianmeres/bulk-email send ./my-campaign
  * deno run -A jsr:@marianmeres/bulk-email status ./my-campaign
  * ```
  *
  * All logic lives in {@link runCli}, which takes an args array and returns an
- * exit code (it never calls `Deno.exit`), so it is testable without spawning
+ * exit code (it never calls `process.exit`), so it is testable without spawning
  * a process. Everything external — stdout/stderr, process env, the
  * confirmation prompt, the SMTP transport, the status line, SIGINT — is
  * injectable via {@link CliIo}.
@@ -17,7 +20,10 @@
  * @module
  */
 
-import { parseArgs } from "@std/cli/parse-args";
+import process from "node:process";
+import { createInterface } from "node:readline";
+import { isatty } from "node:tty";
+import { parseArgs } from "node:util";
 import {
 	type StatusLine,
 	statusLine,
@@ -32,7 +38,6 @@ import {
 	resolveSmtpOptions,
 	SmtpEnvError,
 } from "@marianmeres/send-email";
-import denoJson from "../deno.json" with { type: "json" };
 import {
 	assertCampaignDir,
 	createLedgerAppender,
@@ -55,9 +60,7 @@ import {
 	type RunEvent,
 	type RunSummary,
 } from "./types.ts";
-
-/** Package version, read from `deno.json` (works when published to JSR). */
-const VERSION: string = denoJson.version;
+import { VERSION } from "./version.ts";
 
 /** Injectable collaborators for {@link runCli}. Every field is optional. */
 export interface CliIo {
@@ -65,22 +68,25 @@ export interface CliIo {
 	out?: (line: string) => void;
 	/** stderr line writer. Default: `console.error`. */
 	err?: (line: string) => void;
-	/** Process-env getter. Default: `Deno.env.get`. */
+	/** Process-env getter. Default: reads `process.env`. */
 	env?: EnvGetter;
-	/** Whether stdin *and* stdout are a terminal. Default: probes `Deno.stdin`/`Deno.stdout`. */
+	/** Whether stdin *and* stdout are a terminal. Default: probes fds 0 and 1. */
 	isInteractive?: () => boolean;
-	/** Yes/no prompt. Default: the global `confirm()`. */
-	confirm?: (question: string) => boolean;
+	/**
+	 * Yes/no prompt. Default: asks `<question> [y/N] ` on the terminal and accepts `y`
+	 * or `Y` (the shape of the web `confirm()`); end of input is "no".
+	 */
+	confirm?: (question: string) => boolean | Promise<boolean>;
 	/** SMTP transport factory. Default: `createNodemailerTransport`. */
 	createTransport?: (options: NodemailerTransportOptions) => EmailTransport;
 	/** Status-line factory. Default: `statusLine` from `@marianmeres/cli-status-line`. */
 	statusLine?: (options: StatusLineOptions) => StatusLine;
 	/**
 	 * Registers a SIGINT handler; returns the unsubscribe. Default:
-	 * `Deno.addSignalListener`. Tests inject a no-op.
+	 * `process.on("SIGINT")`. Tests inject a no-op.
 	 */
 	onInterrupt?: (handler: () => void) => () => void;
-	/** Hard exit used on the *second* Ctrl-C. Default: `Deno.exit`. */
+	/** Hard exit used on the *second* Ctrl-C. Default: `process.exit`. */
 	exit?: (code: number) => void;
 	/** Injectable sleep, forwarded to the run loop (tests). */
 	sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
@@ -92,7 +98,7 @@ interface ResolvedIo {
 	err: (line: string) => void;
 	env: EnvGetter;
 	isInteractive: () => boolean;
-	confirm: (question: string) => boolean;
+	confirm: (question: string) => boolean | Promise<boolean>;
 	createTransport: (options: NodemailerTransportOptions) => EmailTransport;
 	statusLine: (options: StatusLineOptions) => StatusLine;
 	onInterrupt: (handler: () => void) => () => void;
@@ -113,7 +119,10 @@ const HELP: string = `
 bulk-email v${VERSION} — send a hand-written email to a short list, safely, from a folder.
 
 Usage:
-  deno run -A jsr:@marianmeres/bulk-email <command> <campaign-dir> [options]
+  bulk-email <command> <campaign-dir> [options]
+
+  Without installing: npx @marianmeres/bulk-email <command> <campaign-dir> [options]
+  On Deno (JSR):      deno run -A jsr:@marianmeres/bulk-email <command> <campaign-dir> [options]
 
 Commands:
   send <dir>      Send to everyone not yet sent (serial, delayed, ledger-backed).
@@ -159,33 +168,85 @@ Environment (process env wins over the .env file):
 Exit codes: 0 ok, 1 runtime failure (including any failed send), 2 usage/config error.
 `.trim();
 
+/**
+ * Default yes/no prompt: `<question> [y/N] ` on stdout, one line from stdin, `y` / `Y`
+ * is yes — what the web `confirm()` does. Only asked when stdin and stdout are a
+ * terminal. `terminal: false` keeps the terminal in its normal line mode, so Ctrl-C
+ * at the prompt still interrupts the process (no SIGINT handler is registered yet)
+ * instead of being read as a keypress. End of input (Ctrl-D) is "no".
+ */
+function confirmOnTerminal(question: string): Promise<boolean> {
+	return new Promise((resolve) => {
+		const rl = createInterface({
+			input: process.stdin,
+			output: process.stdout,
+			terminal: false,
+		});
+		let answered = false;
+		rl.once("close", () => {
+			if (!answered) resolve(false);
+		});
+		rl.question(`${question} [y/N] `, (answer) => {
+			answered = true;
+			rl.close();
+			const a = answer.trim();
+			resolve(a === "y" || a === "Y");
+		});
+	});
+}
+
 /** Fills in defaults for omitted collaborators. */
 function resolveIo(io: CliIo): ResolvedIo {
 	return {
 		out: io.out ?? ((line: string) => console.log(line)),
 		err: io.err ?? ((line: string) => console.error(line)),
-		env: io.env ?? ((key: string) => Deno.env.get(key)),
-		isInteractive: io.isInteractive ?? (() => {
-			try {
-				return Deno.stdin.isTerminal() && Deno.stdout.isTerminal();
-			} catch {
-				return false;
-			}
-		}),
-		confirm: io.confirm ?? ((q: string) => confirm(q)),
+		env: io.env ?? ((key: string) => process.env[key]),
+		// Probes the fds without touching `process.stdin`, which would open a handle.
+		isInteractive: io.isInteractive ?? (() => isatty(0) && isatty(1)),
+		confirm: io.confirm ?? confirmOnTerminal,
 		createTransport: io.createTransport ?? createNodemailerTransport,
 		statusLine: io.statusLine ?? statusLine,
-		onInterrupt: io.onInterrupt ?? ((handler) => {
-			Deno.addSignalListener("SIGINT", handler);
-			return () => Deno.removeSignalListener("SIGINT", handler);
-		}),
-		exit: io.exit ?? ((code: number) => Deno.exit(code)),
+		onInterrupt:
+			io.onInterrupt ??
+			((handler) => {
+				process.on("SIGINT", handler);
+				return () => void process.off("SIGINT", handler);
+			}),
+		exit: io.exit ?? ((code: number) => process.exit(code)),
 		sleep: io.sleep,
 	};
 }
 
-// deno-lint-ignore no-explicit-any -- parseArgs returns a loosely-typed bag.
-type ParsedArgs = Record<string, any>;
+/**
+ * Parses the argument vector. `strict`: an unknown option, an option missing its
+ * value, or a value given to a boolean flag is a usage error. `allowNegative` gives
+ * `--no-verify` (and, harmlessly, `--no-<flag>` for every boolean).
+ */
+function parse(args: string[]) {
+	return parseArgs({
+		args,
+		strict: true,
+		allowPositionals: true,
+		allowNegative: true,
+		options: {
+			"env-file": { type: "string" },
+			limit: { type: "string" },
+			delay: { type: "string" },
+			"max-attempts": { type: "string" },
+			to: { type: "string" },
+			only: { type: "string", multiple: true },
+			"dry-run": { type: "boolean" },
+			yes: { type: "boolean", short: "y" },
+			json: { type: "boolean" },
+			help: { type: "boolean", short: "h" },
+			version: { type: "boolean" },
+			verify: { type: "boolean", default: true },
+		},
+	});
+}
+
+/** The parsed flags, plus the positionals as `_` (`[command, campaign-dir, …]`). */
+type ParsedArgs = ReturnType<typeof parse>["values"] & { _: string[] };
 
 /** Flattens a repeatable/comma-separated flag into a clean list. */
 function collectAddresses(value: unknown): string[] {
@@ -519,7 +580,7 @@ async function handleSend(parsed: ParsedArgs, io: ResolvedIo): Promise<number> {
 				"refusing to send without confirmation: pass --yes (-y) when not running in a terminal",
 			);
 		}
-		if (!io.confirm(`Send ${what}?`)) {
+		if (!(await io.confirm(`Send ${what}?`))) {
 			io.out("Aborted, nothing sent.");
 			return 0;
 		}
@@ -638,23 +699,30 @@ async function handleSend(parsed: ParsedArgs, io: ResolvedIo): Promise<number> {
 }
 
 /**
- * Runs the CLI and returns a process exit code. Never calls `Deno.exit`
+ * Runs the CLI and returns a process exit code. Never calls `process.exit`
  * (except through the injectable `exit` on a second Ctrl-C).
  *
- * @param args - Argument vector (e.g. `Deno.args`).
+ * @param args - Argument vector (e.g. `process.argv.slice(2)`).
  * @param io - Optional injected collaborators (see {@link CliIo}).
  * @returns `0` success, `1` runtime failure (including any failed send), `2` usage/config error.
  */
 export async function runCli(args: string[], io: CliIo = {}): Promise<number> {
 	const resolved = resolveIo(io);
-	const parsed = parseArgs(args, {
-		string: ["env-file", "limit", "delay", "max-attempts", "to"],
-		boolean: ["dry-run", "yes", "json", "help", "version", "verify"],
-		negatable: ["verify"],
-		collect: ["only"],
-		alias: { h: "help", y: "yes" },
-		default: { verify: true },
-	});
+	let parsed: ParsedArgs;
+	try {
+		const { values, positionals } = parse(args);
+		parsed = { ...values, _: positionals };
+	} catch (e) {
+		// node:util's own message, e.g. "Unknown option '--dryrun'. …"
+		const message = e instanceof Error ? e.message : String(e);
+		if (args.includes("--json")) {
+			resolved.err(JSON.stringify({ ok: false, error: message }));
+		} else {
+			resolved.err(`Error: ${message}`);
+			resolved.err("Run with --help for usage.");
+		}
+		return 2;
+	}
 
 	const command = parsed._[0] !== undefined ? String(parsed._[0]) : undefined;
 

@@ -4,8 +4,9 @@
  * Everything here is pure or I/O-injected: parse a CSV string, extract and
  * check template variables, parse/serialize the JSONL ledger, reconcile a
  * campaign against the ledger into a plan, and run that plan through a
- * `@marianmeres/send-email` transport. Reading a campaign *directory* and the
- * CLI are Deno-only and live in {@link "./main.ts"} (the JSR entry).
+ * `@marianmeres/send-email` transport. Reading a campaign *directory* (`node:fs`)
+ * lives in {@link "./campaign-fs.ts"} (npm `./fs`; part of JSR's `.`), the CLI in
+ * `cli.ts` (the npm `bulk-email` bin; JSR's `.` run as a program).
  *
  * ```ts
  * import { loadLedgerState, parseRecipients, planCampaign, runPlan } from "@marianmeres/bulk-email";

@@ -1,5 +1,6 @@
 /**
- * Deno-only: a campaign as a **directory**.
+ * A campaign as a **directory** (`node:fs`; the npm package's `./fs` entry, part of
+ * JSR's `.`).
  *
  * ```
  * my-campaign/
@@ -14,8 +15,10 @@
  * @module
  */
 
-import { parse as parseDotenv } from "@std/dotenv";
-import { join, resolve } from "@std/path";
+import { appendFile, readFile, stat } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import process from "node:process";
+import { parseEnv } from "node:util";
 import type { EnvGetter } from "@marianmeres/send-email";
 import { loadLedgerState, serializeLedgerEntry } from "./ledger.ts";
 import { parseRecipients } from "./recipients.ts";
@@ -44,12 +47,26 @@ export const CAMPAIGN_FILES: Readonly<{
 	env: ".env",
 });
 
+/**
+ * Reads a file as UTF-8 text. Decoding through `TextDecoder` drops a leading BOM,
+ * which `readFile(path, "utf8")` would keep: glued to the first `.env` key, or at the
+ * start of the subject.
+ */
+async function readTextFile(path: string): Promise<string> {
+	return new TextDecoder().decode(await readFile(path));
+}
+
+/** Whether `e` is a `node:fs` not-found error. */
+function isNotFound(e: unknown): boolean {
+	return e instanceof Error && "code" in e && e.code === "ENOENT";
+}
+
 /** Reads a required text file, mapping not-found to a {@link ConfigError}. */
 async function readRequired(dir: string, name: string): Promise<string> {
 	try {
-		return await Deno.readTextFile(join(dir, name));
+		return await readTextFile(join(dir, name));
 	} catch (e) {
-		if (e instanceof Deno.errors.NotFound) {
+		if (isNotFound(e)) {
 			throw new ConfigError(`missing ${name} in ${dir}`);
 		}
 		throw e;
@@ -59,9 +76,9 @@ async function readRequired(dir: string, name: string): Promise<string> {
 /** Reads an optional text file; `undefined` when absent. */
 async function readOptional(dir: string, name: string): Promise<string | undefined> {
 	try {
-		return await Deno.readTextFile(join(dir, name));
+		return await readTextFile(join(dir, name));
 	} catch (e) {
-		if (e instanceof Deno.errors.NotFound) return undefined;
+		if (isNotFound(e)) return undefined;
 		throw e;
 	}
 }
@@ -74,10 +91,10 @@ async function readOptional(dir: string, name: string): Promise<string | undefin
 export async function assertCampaignDir(dir: string): Promise<string> {
 	const abs = resolve(dir);
 	try {
-		const info = await Deno.stat(abs);
-		if (!info.isDirectory) throw new ConfigError(`not a directory: ${abs}`);
+		const info = await stat(abs);
+		if (!info.isDirectory()) throw new ConfigError(`not a directory: ${abs}`);
 	} catch (e) {
-		if (e instanceof Deno.errors.NotFound) {
+		if (isNotFound(e)) {
 			throw new ConfigError(`campaign directory not found: ${abs}`);
 		}
 		throw e;
@@ -124,9 +141,7 @@ export async function loadLedger(dir: string): Promise<LedgerState> {
 export function createLedgerAppender(dir: string): (entry: LedgerEntry) => Promise<void> {
 	const path = join(resolve(dir), CAMPAIGN_FILES.ledger);
 	return async (entry: LedgerEntry): Promise<void> => {
-		await Deno.writeTextFile(path, serializeLedgerEntry(entry) + "\n", {
-			append: true,
-		});
+		await appendFile(path, serializeLedgerEntry(entry) + "\n");
 	};
 }
 
@@ -137,7 +152,7 @@ export interface LoadCampaignEnvOptions {
 	 * exist. When omitted, `<dir>/.env` is loaded if present.
 	 */
 	envFile?: string;
-	/** Process env lookup. Default: `Deno.env.get`. */
+	/** Process env lookup. Default: reads `process.env`. */
 	processEnv?: EnvGetter;
 }
 
@@ -145,7 +160,8 @@ export interface LoadCampaignEnvOptions {
  * Builds the env lookup for a campaign: **process env wins** over the `.env`
  * file, except that a present-but-blank process value does not shadow a file
  * value. The file is `<dir>/.env` by default (optional), or `envFile`
- * (required) when given.
+ * (required) when given. The file is parsed by `util.parseEnv`, the rules of Node's
+ * own `--env-file`: no `${VAR}` / `$VAR` expansion.
  *
  * @throws {ConfigError} when an explicit `envFile` does not exist.
  */
@@ -153,7 +169,7 @@ export async function loadCampaignEnv(
 	dir: string,
 	options: LoadCampaignEnvOptions = {},
 ): Promise<EnvGetter> {
-	const processEnv = options.processEnv ?? ((key: string) => Deno.env.get(key));
+	const processEnv = options.processEnv ?? ((key: string) => process.env[key]);
 	const explicit = options.envFile !== undefined;
 	const path = explicit
 		? resolve(options.envFile!)
@@ -161,9 +177,9 @@ export async function loadCampaignEnv(
 
 	let fileEnv: Record<string, string> = {};
 	try {
-		fileEnv = parseDotenv(await Deno.readTextFile(path));
+		fileEnv = parseEnv(await readTextFile(path)) as Record<string, string>;
 	} catch (e) {
-		if (!(e instanceof Deno.errors.NotFound)) throw e;
+		if (!isNotFound(e)) throw e;
 		if (explicit) throw new ConfigError(`env file not found: ${path}`);
 	}
 

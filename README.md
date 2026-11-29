@@ -28,24 +28,29 @@ database.
   pause in between.
 - **Ctrl-C safe** — the first press finishes the in-flight send and writes the
   ledger; the second quits.
-- Library + CLI. SMTP via [`@marianmeres/send-email`](https://jsr.io/@marianmeres/send-email),
-  templating via [`@marianmeres/interpolate`](https://jsr.io/@marianmeres/interpolate),
-  CSV via [`@marianmeres/parse-csv`](https://jsr.io/@marianmeres/parse-csv), progress via
-  [`@marianmeres/cli-status-line`](https://jsr.io/@marianmeres/cli-status-line).
+- Library + CLI. SMTP via [`@marianmeres/send-email`](https://www.npmjs.com/package/@marianmeres/send-email),
+  templating via [`@marianmeres/interpolate`](https://www.npmjs.com/package/@marianmeres/interpolate),
+  CSV via [`@marianmeres/parse-csv`](https://www.npmjs.com/package/@marianmeres/parse-csv),
+  progress via [`@marianmeres/cli-status-line`](https://www.npmjs.com/package/@marianmeres/cli-status-line).
 
 ## Installation
 
 ```bash
 # Run the CLI with no install
-deno run -A jsr:@marianmeres/bulk-email --help
+npx @marianmeres/bulk-email --help
 
 # Or install it as a command
-deno install -gA -n bulk-email jsr:@marianmeres/bulk-email
+npm install -g @marianmeres/bulk-email
 
 # As a library
-deno add jsr:@marianmeres/bulk-email     # Deno: core + directory helpers + CLI
-npm install @marianmeres/bulk-email      # npm: runtime-agnostic core only
+npm install @marianmeres/bulk-email
+
+# Deno (JSR)
+deno add jsr:@marianmeres/bulk-email
 ```
+
+> Both registries ship the library and the CLI. The npm package needs Node >= 24.12;
+> on Deno the CLI runs as `deno run -A jsr:@marianmeres/bulk-email …`.
 
 ## A campaign directory
 
@@ -66,11 +71,14 @@ Every CSV column is a template variable (`${NAME}`, `$NAME`). `EMAIL` is
 required and is the recipient. A variable used **without a fallback** is strict:
 it must be a column, and must be non-empty for every row that is sent. Use
 `${TITLE:-Mx.}` to make one optional. Full syntax: see
-[interpolate](https://jsr.io/@marianmeres/interpolate).
+[interpolate](https://www.npmjs.com/package/@marianmeres/interpolate).
 
 The `.env` is optional per campaign — process env always wins, and `--env-file`
-points at a shared file when you don't want credentials next to templates. See
-[.env.example](.env.example) and the runnable [examples/campaign](examples/campaign).
+points at a shared file when you don't want credentials next to templates. It is
+parsed by the rules of Node's own `--env-file` (`util.parseEnv`): `#` comments, an
+optional `export`, single, double or backtick quotes, and no `${VAR}` expansion, so a
+`$` in a password needs no escaping. See [.env.example](.env.example) and the runnable
+[examples/campaign](examples/campaign).
 
 ## CLI usage
 
@@ -118,8 +126,10 @@ sent ones are not touched. `status` shows where everyone stands:
 To force anything, edit `log.jsonl`: delete a recipient's lines and they are
 `pending` again. The ledger is plain JSON lines, one per event.
 
-Exit codes: `0` ok, `1` runtime failure (including any failed send), `2`
-usage/config error. See [API.md](API.md#cli) for every flag.
+Flags are strict: an unknown option (a typo like `--dryrun`) or a flag missing its
+value is a usage error, never silently ignored. Exit codes: `0` ok, `1` runtime
+failure (including any failed send), `2` usage/config error. See
+[API.md](API.md#cli) for every flag.
 
 ## Environment
 
@@ -127,7 +137,7 @@ Read from `<dir>/.env` (or `--env-file`), overridden by the process env.
 
 | Variable            | Required | Notes                                                                                                                                                                                                                                                                   |
 | ------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SMTP_HOST`         | to send  | SMTP server. Plus `SMTP_PORT` (587), `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_SERVERNAME`, `SMTP_TLS_REJECT_UNAUTHORIZED`, timeouts — exactly as in [send-email](https://jsr.io/@marianmeres/send-email).                                                         |
+| `SMTP_HOST`         | to send  | SMTP server. Plus `SMTP_PORT` (587), `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_SERVERNAME`, `SMTP_TLS_REJECT_UNAUTHORIZED`, timeouts — exactly as in [send-email](https://www.npmjs.com/package/@marianmeres/send-email).                                     |
 | `SMTP_FROM`         | to send  | Sender, e.g. `Name <addr@example.com>`.                                                                                                                                                                                                                                 |
 | `SMTP_REPLY_TO`     | no       | Reply-To header.                                                                                                                                                                                                                                                        |
 | `BCC`               | no       | Added to every message — e.g. yourself, for a copy.                                                                                                                                                                                                                     |
@@ -137,19 +147,18 @@ Read from `<dir>/.env` (or `--env-file`), overridden by the process env.
 
 ## Library usage
 
-The Deno/JSR package exposes the directory helpers and the core; the npm
-package exposes the runtime-agnostic core only (bring your own file I/O).
+The package root is the runtime-agnostic core: pure or I/O-injected, no file system.
+The directory helpers (`node:fs`) are the `./fs` export. On JSR the root entry carries
+both.
 
 ```ts
+import { planCampaign, resolveCampaignSettings, runPlan } from "@marianmeres/bulk-email";
 import {
 	createLedgerAppender,
 	loadCampaign,
 	loadCampaignEnv,
 	loadLedger,
-	planCampaign,
-	resolveCampaignSettings,
-	runPlan,
-} from "@marianmeres/bulk-email";
+} from "@marianmeres/bulk-email/fs";
 import { createNodemailerTransport, resolveSmtpOptions } from "@marianmeres/send-email";
 
 const dir = "./2026-09-outreach";
@@ -171,6 +180,26 @@ const summary = await runPlan(plan, campaign.templates, {
 ## API
 
 See [API.md](API.md) for the complete library and CLI reference.
+
+## Development
+
+Node LTS (`.node-version`), pnpm, Biome, `node:test`. The source is erasable-only
+TypeScript that Node runs directly; `dist/` is built only for publishing to npm. JSR is
+served the `.ts` source (`jsr.json`).
+
+| Command                             | Does                                                          |
+| ----------------------------------- | ------------------------------------------------------------- |
+| `pnpm install`                      | installs the dev tooling                                      |
+| `pnpm test` / `pnpm run test:watch` | `node --test` over `tests/**/*.test.ts` (offline)             |
+| `pnpm run test:deno`                | the same suite on Deno, the CLI e2e run through the JSR entry |
+| `pnpm run typecheck`                | `tsc --noEmit` over `src`, `tests` and `scripts`              |
+| `pnpm run lint` / `pnpm run format` | `biome check .` read-only / with `--write`                    |
+| `pnpm run ci`                       | typecheck + lint + test + smoke, what CI runs                 |
+| `pnpm run build`                    | `tsc -p tsconfig.build.json` → `dist/`                        |
+| `pnpm run smoke`                    | builds, packs and runs the npm tarball in a temp project      |
+| `pnpm run jsr:check`                | `deno publish --dry-run` with the `package.json` version      |
+| `pnpm run preflight`                | refuses while a dependency points at a local path             |
+| `pnpm run rp` / `pnpm run rpm`      | patch / minor release, then publish to npm and JSR            |
 
 ## License
 

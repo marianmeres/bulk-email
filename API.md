@@ -2,13 +2,16 @@
 
 Public API of `@marianmeres/bulk-email`.
 
-Two entry points:
+Entry points:
 
-- **JSR `@marianmeres/bulk-email`** (`src/main.ts`) — everything below: the
-  runtime-agnostic core, the Deno-only [directory helpers](#directory-helpers-deno-only),
-  and the [CLI](#cli) when run directly.
-- **npm `@marianmeres/bulk-email`** (`src/mod.ts`) — the core only. No file
-  I/O; you supply strings and an `appendLedger` function.
+- **npm `@marianmeres/bulk-email`** (`src/mod.ts`) — the runtime-agnostic core. No
+  file I/O; you supply strings and an `appendLedger` function.
+- **npm `@marianmeres/bulk-email/fs`** (`src/campaign-fs.ts`) — the
+  [directory helpers](#directory-helpers-nodefs) (`node:fs`).
+- **npm bin `bulk-email`** (`src/bin.ts`) — the [CLI](#cli).
+- **JSR `@marianmeres/bulk-email`** (`src/main.ts`) — the core and the directory
+  helpers in one entry, and the [CLI](#cli) when run directly
+  (`deno run -A jsr:@marianmeres/bulk-email`).
 
 Errors are **thrown, never returned**. Anything a human has to fix in the
 campaign directory or the environment is a [`ConfigError`](#configerror);
@@ -148,7 +151,7 @@ Pure mapping from env-shaped values to [`CampaignSettings`](#campaignsettings).
 | `PREVENT_THREADING` | `preventThreading` | `true`  |
 
 Blank values count as unset. `PREVENT_THREADING` is read by
-[`@marianmeres/parse-boolean`](https://jsr.io/@marianmeres/parse-boolean) in
+[`@marianmeres/parse-boolean`](https://www.npmjs.com/package/@marianmeres/parse-boolean) in
 strict mode (`true`/`yes`/`on`/`1`, `false`/`no`/`off`/`0`, …);
 `preventThreading` is always present in the result, and defaults to `true`.
 **Throws** `ConfigError` on a non-integer `DELAY_MS` (must be ≥ 0) or
@@ -239,9 +242,9 @@ whatever `appendLedger` throws.
 
 ---
 
-## Directory helpers (Deno only)
+## Directory helpers (`node:fs`)
 
-Exported from the JSR package, not from npm.
+Exported from `@marianmeres/bulk-email/fs` on npm, and from the root entry on JSR.
 
 ### `loadCampaign(dir)`
 
@@ -266,10 +269,14 @@ Builds the `EnvGetter` for a campaign.
 
 - `options.envFile` (`string`, optional) — explicit `.env` path. Replaces
   `<dir>/.env` and **must exist**. Default: `<dir>/.env`, loaded if present.
-- `options.processEnv` (`EnvGetter`, optional) — default `Deno.env.get`.
+- `options.processEnv` (`EnvGetter`, optional) — default: reads `process.env`.
 
 **Precedence:** process env wins over the file, except that a present-but-blank
 process value does not shadow a file value.
+
+**Parsing:** `util.parseEnv`, the rules of Node's own `--env-file`: `#` comments, an
+optional `export`, single / double / backtick quotes (`\n` expands inside double
+quotes), no `${VAR}` / `$VAR` expansion. A leading BOM is dropped.
 
 ### `assertCampaignDir(dir)`
 
@@ -528,8 +535,9 @@ interface RunSummary {
 ### `CliIo`
 
 Injectable collaborators for `runCli()`. Every field optional; defaults are the
-real thing (`console.log`, `Deno.env.get`, the global `confirm()`,
-`createNodemailerTransport`, `statusLine`, `Deno.addSignalListener`, `Deno.exit`).
+real thing (`console.log`, `process.env`, a `[y/N]` prompt on the terminal (`y` /
+`Y` is yes, end of input is no), `createNodemailerTransport`, `statusLine`,
+`process.on("SIGINT")`, `process.exit`).
 
 ```ts
 interface CliIo {
@@ -537,7 +545,7 @@ interface CliIo {
 	err?: (line: string) => void;
 	env?: EnvGetter;
 	isInteractive?: () => boolean;
-	confirm?: (question: string) => boolean;
+	confirm?: (question: string) => boolean | Promise<boolean>;
 	createTransport?: (options: NodemailerTransportOptions) => EmailTransport;
 	statusLine?: (options: StatusLineOptions) => StatusLine;
 	onInterrupt?: (handler: () => void) => () => void;
@@ -559,11 +567,14 @@ interface CliIo {
 ## CLI
 
 ```bash
+bulk-email <command> <campaign-dir> [options]
+npx @marianmeres/bulk-email <command> <campaign-dir> [options]      # no install
 deno run -A jsr:@marianmeres/bulk-email <command> <campaign-dir> [options]
 ```
 
-`runCli(args, io?)` is also exported from `src/cli.ts` (`Promise<number>`; never
-calls `Deno.exit` except through the injectable `exit` on a second Ctrl-C).
+`runCli(args, io?)` lives in `src/cli.ts` (`Promise<number>`; never calls
+`process.exit` except through the injectable `exit` on a second Ctrl-C). It is not a
+package export: the bin (npm) and `main.ts` run as a program (JSR) call it.
 
 ### Commands
 
@@ -599,6 +610,10 @@ calls `Deno.exit` except through the injectable `exit` on a second Ctrl-C).
 
 ### Behaviour
 
+- **Flags are strict** (`node:util` `parseArgs`): an unknown option, a flag missing
+  its value, or a value given to a boolean flag exits `2` with the reason on stderr
+  (as `{ ok: false, error }` when `--json` is among the arguments). Flags may come
+  before or after the positionals; `--` ends the options.
 - **Order in `send`:** load → plan → resolve SMTP options and sender (config
   errors exit `2` _before_ the prompt) → print plan → confirm → verify → send.
 - **Confirmation:** `Send N emails as "<from>" via <host>:<port>? [y/N]`.
