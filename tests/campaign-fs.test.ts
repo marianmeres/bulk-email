@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { rm, writeFile } from "node:fs/promises";
-import { test } from "node:test";
 import { join } from "node:path";
+import { test } from "node:test";
 import {
 	assertCampaignDir,
 	CAMPAIGN_FILES,
@@ -110,7 +110,7 @@ test("loadCampaignEnv: <dir>/.env optional; process env wins unless blank", asyn
 	try {
 		const env = await loadCampaignEnv(dir, {
 			processEnv: (k) =>
-				({ SMTP_HOST: "proc.host", SMTP_FROM: "  " } as Record<string, string>)[
+				(({ SMTP_HOST: "proc.host", SMTP_FROM: "  " }) as Record<string, string>)[
 					k
 				],
 		});

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { rm, writeFile } from "node:fs/promises";
-import { test } from "node:test";
 import { join } from "node:path";
+import { test } from "node:test";
 import type { StatusLine, StatusLineOptions } from "@marianmeres/cli-status-line";
 import {
 	createMockTransport,
@@ -239,9 +239,11 @@ test("cli preview: first row by default, --to, json, placeholder sender", async 
 		h = makeIo();
 		assert.deepStrictEqual(await runCli(["preview", dir], h.io), 0);
 		assert.ok(
-			h.out.join("\n").includes(
-				"Headers:  none added (PREVENT_THREADING=false — Gmail may thread sends)",
-			),
+			h.out
+				.join("\n")
+				.includes(
+					"Headers:  none added (PREVENT_THREADING=false — Gmail may thread sends)",
+				),
 		);
 		h = makeIo();
 		assert.deepStrictEqual(await runCli(["preview", dir, "--json"], h.io), 0);
@@ -308,30 +310,33 @@ test("cli send: -y sends, writes the ledger; a second run is a no-op (idempotent
 	try {
 		const h = makeIo();
 		assert.deepStrictEqual(await runCli(["send", dir, "-y"], h.io), 0);
-		assert.deepStrictEqual(allSent(h).map((m) => m.to), [
-			"a@x.com",
-			"b@x.com",
-			"c@x.com",
-		]);
+		assert.deepStrictEqual(
+			allSent(h).map((m) => m.to),
+			["a@x.com", "b@x.com", "c@x.com"],
+		);
 		assert.deepStrictEqual(allSent(h)[0].from, "Me <me@x.com>");
 		assert.deepStrictEqual(h.transports[0].verifyCount, 1);
 		assert.ok(
-			h.out.join("\n").includes(
-				'Sending 3 emails as "Me <me@x.com>" via smtp.test:2525',
-			),
+			h.out
+				.join("\n")
+				.includes('Sending 3 emails as "Me <me@x.com>" via smtp.test:2525'),
 		);
 		assert.deepStrictEqual(h.stopped, ["done: 3 sent, 0 failed"]);
-		const ledger = (await readLedgerFile(dir)).trim().split("\n").map((l) =>
-			JSON.parse(l)
+		const ledger = (await readLedgerFile(dir))
+			.trim()
+			.split("\n")
+			.map((l) => JSON.parse(l));
+		assert.deepStrictEqual(
+			ledger.map((e) => [e.email, e.status]),
+			[
+				["a@x.com", "sending"],
+				["a@x.com", "sent"],
+				["b@x.com", "sending"],
+				["b@x.com", "sent"],
+				["c@x.com", "sending"],
+				["c@x.com", "sent"],
+			],
 		);
-		assert.deepStrictEqual(ledger.map((e) => [e.email, e.status]), [
-			["a@x.com", "sending"],
-			["a@x.com", "sent"],
-			["b@x.com", "sending"],
-			["b@x.com", "sent"],
-			["c@x.com", "sending"],
-			["c@x.com", "sent"],
-		]);
 
 		const again = makeIo();
 		assert.deepStrictEqual(await runCli(["send", dir, "-y"], again.io), 0);
@@ -413,14 +418,20 @@ test("cli send: --limit then continue; --only; --only already sent is explained"
 			await runCli(["send", dir, "-y", "--limit", "1"], h.io),
 			0,
 		);
-		assert.deepStrictEqual(allSent(h).map((m) => m.to), ["a@x.com"]);
+		assert.deepStrictEqual(
+			allSent(h).map((m) => m.to),
+			["a@x.com"],
+		);
 
 		h = makeIo();
 		assert.deepStrictEqual(
 			await runCli(["send", dir, "-y", "--only", "c@x.com,a@x.com"], h.io),
 			0,
 		);
-		assert.deepStrictEqual(allSent(h).map((m) => m.to), ["c@x.com"]);
+		assert.deepStrictEqual(
+			allSent(h).map((m) => m.to),
+			["c@x.com"],
+		);
 		assert.ok(h.out.join("\n").includes("✓ a@x.com: sent — skipped"));
 
 		h = makeIo();
@@ -432,7 +443,10 @@ test("cli send: --limit then continue; --only; --only already sent is explained"
 
 		h = makeIo();
 		assert.deepStrictEqual(await runCli(["send", dir, "-y"], h.io), 0);
-		assert.deepStrictEqual(allSent(h).map((m) => m.to), ["b@x.com"]);
+		assert.deepStrictEqual(
+			allSent(h).map((m) => m.to),
+			["b@x.com"],
+		);
 
 		h = makeIo();
 		assert.deepStrictEqual(
@@ -475,7 +489,10 @@ test("cli send: config problems fail before the prompt and before any transport"
 		h = makeIo();
 		assert.deepStrictEqual(await runCli(["send", blank.dir, "-y"], h.io), 0);
 		assert.ok(h.out.join("\n").includes("1 pending, 1 data-error"));
-		assert.deepStrictEqual(allSent(h).map((m) => m.to), ["b@x.com"]);
+		assert.deepStrictEqual(
+			allSent(h).map((m) => m.to),
+			["b@x.com"],
+		);
 	} finally {
 		await noFrom.cleanup();
 		await noHost.cleanup();
@@ -545,7 +562,10 @@ test("cli send: Ctrl-C once stops after the in-flight send; twice exits 130", as
 			return t;
 		};
 		assert.deepStrictEqual(await runCli(["send", dir, "-y"], h.io), 0);
-		assert.deepStrictEqual(allSent(h).map((m) => m.to), ["a@x.com"]);
+		assert.deepStrictEqual(
+			allSent(h).map((m) => m.to),
+			["a@x.com"],
+		);
 		assert.ok(h.log.join("\n").includes("Ctrl-C: finishing the current send"));
 		assert.ok(h.log.join("\n").includes("interrupted — stopped before 2/3"));
 		assert.deepStrictEqual(h.stopped, [

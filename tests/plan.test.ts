@@ -67,10 +67,10 @@ test("planCampaign: statuses, precedence, counts, queue order", () => {
 		"data-error": 1,
 		unknown: 2,
 	});
-	assert.deepStrictEqual(plan.queue.map((i) => i.recipient.email), [
-		"pending@x.com",
-		"retry@x.com",
-	]);
+	assert.deepStrictEqual(
+		plan.queue.map((i) => i.recipient.email),
+		["pending@x.com", "retry@x.com"],
+	);
 	assert.deepStrictEqual(plan.items[2].lastError, "timeout");
 	assert.deepStrictEqual(plan.items[3].lastError, "e3");
 	assert.deepStrictEqual(plan.items[0].sentEntry?.id, "<1>");
@@ -86,12 +86,15 @@ test("planCampaign: maxAttempts boundary", () => {
 });
 
 test("planCampaign: strict variable without a column → ConfigError before anything else", () => {
-	assert.throws(() =>
-		planCampaign(
-			campaign("EMAIL,NAME\na@x.com,A\n", "Hi ${TITLE} ${NAME}"),
-			buildLedgerState([]),
-			3,
-		), (e: unknown) => e instanceof ConfigError && e.message.includes("TITLE"));
+	assert.throws(
+		() =>
+			planCampaign(
+				campaign("EMAIL,NAME\na@x.com,A\n", "Hi ${TITLE} ${NAME}"),
+				buildLedgerState([]),
+				3,
+			),
+		(e: unknown) => e instanceof ConfigError && e.message.includes("TITLE"),
+	);
 });
 
 test("planCampaign: optional variable without a column is fine", () => {
@@ -109,9 +112,11 @@ test("planCampaign: skipped CSV rows are carried through", () => {
 		buildLedgerState([]),
 		3,
 	);
-	assert.deepStrictEqual(plan.skipped, [{
-		row: 2,
-		reason: "duplicate",
-		email: "A@X.COM",
-	}]);
+	assert.deepStrictEqual(plan.skipped, [
+		{
+			row: 2,
+			reason: "duplicate",
+			email: "A@X.COM",
+		},
+	]);
 });

@@ -37,8 +37,12 @@ export function isPlausibleEmail(email: string): boolean {
 	const at = s.indexOf("@");
 	if (at <= 0 || at !== s.lastIndexOf("@")) return false;
 	const domain = s.slice(at + 1);
-	return domain.length > 0 && domain.includes(".") && !domain.startsWith(".") &&
-		!domain.endsWith(".");
+	return (
+		domain.length > 0 &&
+		domain.includes(".") &&
+		!domain.startsWith(".") &&
+		!domain.endsWith(".")
+	);
 }
 
 /**

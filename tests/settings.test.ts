@@ -15,13 +15,15 @@ test("resolveCampaignSettings: defaults", () => {
 
 test("resolveCampaignSettings: env values, blanks treated as unset", () => {
 	assert.deepStrictEqual(
-		resolveCampaignSettings(envFrom({
-			SMTP_FROM: " Me <me@x.com> ",
-			SMTP_REPLY_TO: "",
-			BCC: "copy@x.com",
-			DELAY_MS: "0",
-			MAX_ATTEMPTS: " 5 ",
-		})),
+		resolveCampaignSettings(
+			envFrom({
+				SMTP_FROM: " Me <me@x.com> ",
+				SMTP_REPLY_TO: "",
+				BCC: "copy@x.com",
+				DELAY_MS: "0",
+				MAX_ATTEMPTS: " 5 ",
+			}),
+		),
 		{
 			from: "Me <me@x.com>",
 			bcc: "copy@x.com",

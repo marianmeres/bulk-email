@@ -197,7 +197,10 @@ try {
 	mkdirSync(campaign);
 	writeFileSync(join(campaign, "subject.txt"), "Hello ${NAME}");
 	writeFileSync(join(campaign, "body.txt"), "Dear ${NAME},\n\nhi.\n");
-	writeFileSync(join(campaign, "recipients.csv"), "EMAIL,NAME\na@x.com,Alice\nb@x.com,Bob\n");
+	writeFileSync(
+		join(campaign, "recipients.csv"),
+		"EMAIL,NAME\na@x.com,Alice\nb@x.com,Bob\n",
+	);
 	writeFileSync(join(campaign, ".env"), "SMTP_FROM=Smoke <smoke@example.com>\n");
 	const env = Object.fromEntries(
 		Object.entries(process.env).filter(

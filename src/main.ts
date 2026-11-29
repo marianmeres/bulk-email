@@ -21,8 +21,8 @@
 
 import process from "node:process";
 
-export * from "./mod.ts";
 export * from "./campaign-fs.ts";
+export * from "./mod.ts";
 
 // Run as a CLI only when this module is the program entrypoint.
 if (import.meta.main) {

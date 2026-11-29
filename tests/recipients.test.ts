@@ -14,20 +14,18 @@ test("isPlausibleEmail: loose but not silly", () => {
 	for (const ok of ["a@b.co", "first.last+tag@sub.example.org", "ÁČ@example.org"]) {
 		assert.deepStrictEqual(isPlausibleEmail(ok), true, ok);
 	}
-	for (
-		const bad of [
-			"",
-			"   ",
-			"nope",
-			"@x.com",
-			"a@",
-			"a@b",
-			"a b@c.com",
-			"a@@b.com",
-			"a@.com",
-			"a@b.",
-		]
-	) {
+	for (const bad of [
+		"",
+		"   ",
+		"nope",
+		"@x.com",
+		"a@",
+		"a@b",
+		"a b@c.com",
+		"a@@b.com",
+		"a@.com",
+		"a@b.",
+	]) {
 		assert.deepStrictEqual(isPlausibleEmail(bad), false, bad);
 	}
 });
@@ -54,19 +52,27 @@ test("parseRecipients: BOM, CRLF, quoted fields with commas/newlines", () => {
 
 test("parseRecipients: duplicates (case-insensitive) → first wins, later skipped", () => {
 	const r = parseRecipients("EMAIL,NAME\na@b.com,One\nA@B.COM,Two\nc@d.com,Three\n");
-	assert.deepStrictEqual(r.recipients.map((x) => x.context.NAME), ["One", "Three"]);
-	assert.deepStrictEqual(r.skipped, [{
-		row: 2,
-		reason: "duplicate",
-		email: "A@B.COM",
-	}]);
+	assert.deepStrictEqual(
+		r.recipients.map((x) => x.context.NAME),
+		["One", "Three"],
+	);
+	assert.deepStrictEqual(r.skipped, [
+		{
+			row: 2,
+			reason: "duplicate",
+			email: "A@B.COM",
+		},
+	]);
 });
 
 test("parseRecipients: invalid addresses and blank rows are skipped and reported", () => {
 	const r = parseRecipients(
 		"EMAIL,NAME\n,NoMail\nnot-an-email,Bad\n,\n\n\nok@x.com,Fine\n",
 	);
-	assert.deepStrictEqual(r.recipients.map((x) => x.email), ["ok@x.com"]);
+	assert.deepStrictEqual(
+		r.recipients.map((x) => x.email),
+		["ok@x.com"],
+	);
 	assert.deepStrictEqual(r.skipped, [
 		{ row: 1, reason: "invalid-email", email: "" },
 		{ row: 2, reason: "invalid-email", email: "not-an-email" },

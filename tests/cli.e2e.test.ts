@@ -99,7 +99,10 @@ test("--version prints the package version; help and usage errors", async () => 
 
 	const help = await cli(["--help"]);
 	assert.equal(help.code, 0);
-	assert.match(help.stdout, /Usage:\n {2}bulk-email <command> <campaign-dir> \[options\]/);
+	assert.match(
+		help.stdout,
+		/Usage:\n {2}bulk-email <command> <campaign-dir> \[options\]/,
+	);
 	assert.match(help.stdout, /npx @marianmeres\/bulk-email/);
 	assert.match(help.stdout, /deno run -A jsr:@marianmeres\/bulk-email/);
 
@@ -271,4 +274,3 @@ test("SIGINT twice during an in-flight send: exit 130, the send left as 'sending
 		await smtp.close();
 	}
 });
-

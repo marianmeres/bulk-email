@@ -32,25 +32,33 @@ test("extractTemplateVariables: braced, unbraced, fallbacks, assertions, escapes
 });
 
 test("extractTemplateVariables: a name is strict if any reference is strict", () => {
-	assert.deepStrictEqual(extractTemplateVariables("${A:-x} and ${A}"), [{
-		name: "A",
-		strict: true,
-	}]);
-	assert.deepStrictEqual(extractTemplateVariables("${A} and ${A:-x}"), [{
-		name: "A",
-		strict: true,
-	}]);
+	assert.deepStrictEqual(extractTemplateVariables("${A:-x} and ${A}"), [
+		{
+			name: "A",
+			strict: true,
+		},
+	]);
+	assert.deepStrictEqual(extractTemplateVariables("${A} and ${A:-x}"), [
+		{
+			name: "A",
+			strict: true,
+		},
+	]);
 });
 
 test("extractTemplateVariables: exact column key wins over operator parsing", () => {
-	assert.deepStrictEqual(extractTemplateVariables("${my-var}", ["my-var"]), [{
-		name: "my-var",
-		strict: true,
-	}]);
-	assert.deepStrictEqual(extractTemplateVariables("${my-var}"), [{
-		name: "my",
-		strict: false,
-	}]);
+	assert.deepStrictEqual(extractTemplateVariables("${my-var}", ["my-var"]), [
+		{
+			name: "my-var",
+			strict: true,
+		},
+	]);
+	assert.deepStrictEqual(extractTemplateVariables("${my-var}"), [
+		{
+			name: "my",
+			strict: false,
+		},
+	]);
 });
 
 test("extractTemplateVariables: lowercase unbraced is literal, unterminated brace ignored", () => {
@@ -61,10 +69,14 @@ test("extractTemplateVariables: lowercase unbraced is literal, unterminated brac
 test("extractCampaignVariables: merges subject/text/html", () => {
 	assert.deepStrictEqual(
 		extractCampaignVariables({ subject: "${A}", text: "${B:-x}", html: "${B} ${C}" }),
-		[{ name: "A", strict: true }, { name: "B", strict: true }, {
-			name: "C",
-			strict: true,
-		}],
+		[
+			{ name: "A", strict: true },
+			{ name: "B", strict: true },
+			{
+				name: "C",
+				strict: true,
+			},
+		],
 	);
 });
 

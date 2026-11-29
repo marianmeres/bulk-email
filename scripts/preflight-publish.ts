@@ -18,7 +18,10 @@ import { exit } from "node:process";
 const ROOT = new URL("../", import.meta.url);
 
 function readJson(name: string): Record<string, unknown> {
-	return JSON.parse(readFileSync(new URL(name, ROOT), "utf8")) as Record<string, unknown>;
+	return JSON.parse(readFileSync(new URL(name, ROOT), "utf8")) as Record<
+		string,
+		unknown
+	>;
 }
 
 const local: string[] = [];
@@ -34,7 +37,9 @@ for (const field of ["dependencies", "peerDependencies", "optionalDependencies"]
 }
 
 const jsr = readJson("jsr.json");
-for (const [name, target] of Object.entries((jsr.imports ?? {}) as Record<string, string>)) {
+for (const [name, target] of Object.entries(
+	(jsr.imports ?? {}) as Record<string, string>,
+)) {
 	if (target.startsWith("./") || target.startsWith("../") || target.startsWith("/")) {
 		local.push(`jsr.json imports: ${name} → ${target}`);
 	}

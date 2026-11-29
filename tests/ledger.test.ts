@@ -110,10 +110,10 @@ test("buildLedgerState: sent wins, errors accumulate, dangling sending detected"
 	]);
 	assert.deepStrictEqual(state.records.get("ok@x.com")!.sent?.id, "<1>");
 	assert.deepStrictEqual(state.records.get("ok@x.com")!.dangling, undefined);
-	assert.deepStrictEqual(state.records.get("fail@x.com")!.errors.map((x) => x.error), [
-		"e1",
-		"e2",
-	]);
+	assert.deepStrictEqual(
+		state.records.get("fail@x.com")!.errors.map((x) => x.error),
+		["e1", "e2"],
+	);
 	assert.deepStrictEqual(state.records.get("fail@x.com")!.sent, undefined);
 	assert.deepStrictEqual(state.records.get("fail@x.com")!.dangling, undefined);
 	assert.deepStrictEqual(state.records.get("dead@x.com")!.dangling?.status, "sending");

@@ -43,11 +43,7 @@
 	},
 	"overrides": [
 		{
-			"includes": [
-				"**/package.json",
-				"**/deno.json",
-				"**/jsr.json"
-			],
+			"includes": ["**/package.json", "**/deno.json", "**/jsr.json"],
 			"json": {
 				"formatter": {
 					"indentStyle": "space",
@@ -56,9 +52,7 @@
 			}
 		},
 		{
-			"includes": [
-				"tests/**"
-			],
+			"includes": ["tests/**"],
 			"linter": {
 				"rules": {
 					"style": {

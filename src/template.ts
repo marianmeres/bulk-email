@@ -180,9 +180,10 @@ export function renderEmail(
 	try {
 		subject = singleLine(interpolate(templates.subject, recipient.context));
 		text = interpolate(templates.text, recipient.context);
-		html = templates.html === undefined
-			? undefined
-			: interpolate(templates.html, recipient.context);
+		html =
+			templates.html === undefined
+				? undefined
+				: interpolate(templates.html, recipient.context);
 	} catch (e) {
 		const msg = e instanceof Error ? e.message : String(e);
 		throw new ConfigError(`row ${recipient.row} (${recipient.email}): ${msg}`);

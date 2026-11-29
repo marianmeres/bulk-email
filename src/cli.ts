@@ -26,8 +26,8 @@ import { isatty } from "node:tty";
 import { parseArgs } from "node:util";
 import {
 	type StatusLine,
-	statusLine,
 	type StatusLineOptions,
+	statusLine,
 } from "@marianmeres/cli-status-line";
 import {
 	createMockTransport,
@@ -283,9 +283,8 @@ async function loadAll(parsed: ParsedArgs, io: ResolvedIo): Promise<Loaded> {
 	const dirArg = parsed._[1] !== undefined ? String(parsed._[1]) : undefined;
 	if (!dirArg) throw new UsageError("a campaign directory is required");
 	const dir = await assertCampaignDir(dirArg);
-	const envFile = typeof parsed["env-file"] === "string"
-		? parsed["env-file"]
-		: undefined;
+	const envFile =
+		typeof parsed["env-file"] === "string" ? parsed["env-file"] : undefined;
 	const env = await loadCampaignEnv(dir, { envFile, processEnv: io.env });
 	const settings = resolveCampaignSettings(env, {
 		delayMs: intFlag(parsed.delay, "--delay"),
@@ -320,11 +319,12 @@ function plural(n: number, noun: string): string {
 function formatSkipped(plan: Plan): string[] {
 	if (plan.skipped.length === 0) return [];
 	const parts = plan.skipped.map((s) => {
-		const what = s.reason === "duplicate"
-			? `duplicate of ${s.email}`
-			: s.reason === "invalid-email"
-			? `invalid email "${s.email}"`
-			: "empty row";
+		const what =
+			s.reason === "duplicate"
+				? `duplicate of ${s.email}`
+				: s.reason === "invalid-email"
+					? `invalid email "${s.email}"`
+					: "empty row";
 		return `row ${s.row} ${what}`;
 	});
 	return [`Skipped CSV rows: ${parts.join("; ")}`];
@@ -348,17 +348,16 @@ function formatCounts(plan: Plan): string {
 function formatItemDetail(item: PlanItem): string {
 	switch (item.status) {
 		case "sent":
-			return `${shortTs(item.sentEntry!.ts)}  ${item.sentEntry!.subject ?? ""}`
-				.trimEnd();
+			return `${shortTs(item.sentEntry!.ts)}  ${item.sentEntry!.subject ?? ""}`.trimEnd();
 		case "retry":
 		case "gave-up":
 			return `${item.attempts}× error: ${item.lastError ?? ""}`;
 		case "data-error":
 			return `empty: ${item.emptyVariables!.join(", ")}`;
 		case "unknown":
-			return `interrupted mid-send ${
-				shortTs(item.danglingEntry!.ts)
-			} — check your Sent folder, then delete or fix its lines in log.jsonl`;
+			return `interrupted mid-send ${shortTs(
+				item.danglingEntry!.ts,
+			)} — check your Sent folder, then delete or fix its lines in log.jsonl`;
 		default:
 			return "";
 	}
@@ -369,7 +368,7 @@ function formatStatus(loaded: Loaded): string {
 	const lines = [
 		`Campaign: ${dir}`,
 		`Recipients: ${plan.items.length} — ${formatCounts(plan) || "none"}` +
-		` (max ${plural(settings.maxAttempts, "attempt")} per recipient)`,
+			` (max ${plural(settings.maxAttempts, "attempt")} per recipient)`,
 		...formatSkipped(plan),
 	];
 	if (plan.items.length > 0) {
@@ -378,9 +377,9 @@ function formatStatus(loaded: Loaded): string {
 		for (const item of plan.items) {
 			const detail = formatItemDetail(item);
 			lines.push(
-				`  ${STATUS_GLYPH[item.status]} ${item.status.padEnd(10)} ${
-					item.recipient.address.padEnd(width)
-				}${detail ? `  ${detail}` : ""}`.trimEnd(),
+				`  ${STATUS_GLYPH[item.status]} ${item.status.padEnd(10)} ${item.recipient.address.padEnd(
+					width,
+				)}${detail ? `  ${detail}` : ""}`.trimEnd(),
 			);
 		}
 	}
@@ -429,9 +428,10 @@ async function handlePreview(parsed: ParsedArgs, io: ResolvedIo): Promise<number
 	if (campaign.recipients.length === 0) {
 		throw new ConfigError("recipients.csv has no usable rows");
 	}
-	const to = typeof parsed.to === "string" && parsed.to.trim() !== ""
-		? normalizeEmail(parsed.to)
-		: campaign.recipients[0].email;
+	const to =
+		typeof parsed.to === "string" && parsed.to.trim() !== ""
+			? normalizeEmail(parsed.to)
+			: campaign.recipients[0].email;
 	const item = plan.items.find((i) => i.recipient.email === to);
 	if (!item) throw new ConfigError(`--to: not in recipients.csv: ${to}`);
 
@@ -441,20 +441,19 @@ async function handlePreview(parsed: ParsedArgs, io: ResolvedIo): Promise<number
 	});
 
 	if (parsed.json === true) {
-		io.out(JSON.stringify({
-			ok: true,
-			status: item.status,
-			...(item.emptyVariables ? { emptyVariables: item.emptyVariables } : {}),
-			preventThreading: settings.preventThreading !== false,
-			message: rendered,
-		}));
+		io.out(
+			JSON.stringify({
+				ok: true,
+				status: item.status,
+				...(item.emptyVariables ? { emptyVariables: item.emptyVariables } : {}),
+				preventThreading: settings.preventThreading !== false,
+				message: rendered,
+			}),
+		);
 		return 0;
 	}
 
-	const lines = [
-		`To:       ${rendered.to}`,
-		`From:     ${rendered.from}`,
-	];
+	const lines = [`To:       ${rendered.to}`, `From:     ${rendered.from}`];
 	if (rendered.replyTo) lines.push(`Reply-To: ${rendered.replyTo}`);
 	if (rendered.bcc) lines.push(`Bcc:      ${rendered.bcc}`);
 	lines.push(
@@ -484,9 +483,8 @@ async function handleVerify(parsed: ParsedArgs, io: ResolvedIo): Promise<number>
 	const dirArg = parsed._[1] !== undefined ? String(parsed._[1]) : undefined;
 	if (!dirArg) throw new UsageError("a campaign directory is required");
 	const dir = await assertCampaignDir(dirArg);
-	const envFile = typeof parsed["env-file"] === "string"
-		? parsed["env-file"]
-		: undefined;
+	const envFile =
+		typeof parsed["env-file"] === "string" ? parsed["env-file"] : undefined;
 	const env = await loadCampaignEnv(dir, { envFile, processEnv: io.env });
 	const options = resolveSmtpOptions(env);
 	const transport = io.createTransport(options);
@@ -494,10 +492,10 @@ async function handleVerify(parsed: ParsedArgs, io: ResolvedIo): Promise<number>
 		io.out(
 			parsed.json === true
 				? JSON.stringify({
-					ok: true,
-					transport: transport.name,
-					supported: false,
-				})
+						ok: true,
+						transport: transport.name,
+						supported: false,
+					})
 				: `verification not supported by ${transport.name}`,
 		);
 		return 0;
@@ -594,15 +592,21 @@ async function handleSend(parsed: ParsedArgs, io: ResolvedIo): Promise<number> {
 
 	// Status line + per-recipient transcript above it.
 	const line = io.statusLine({
-		counters: [{ key: "sent", glyph: "✓" }, { key: "errors", glyph: "✗" }],
+		counters: [
+			{ key: "sent", glyph: "✓" },
+			{ key: "errors", glyph: "✗" },
+		],
 		...(json ? { enabled: false, fallback: "silent" as const } : {}),
 	});
 	const log = (s: string) => {
 		if (!json) line.log(s);
 	};
-	const results: Array<
-		{ email: string; status: "sent" | "error"; id?: string; error?: string }
-	> = [];
+	const results: Array<{
+		email: string;
+		status: "sent" | "error";
+		id?: string;
+		error?: string;
+	}> = [];
 	const tag = dryRun ? "[dry-run] " : "";
 	const addressOf = (index: number) => queue[index - 1]?.recipient.address ?? "";
 
@@ -622,17 +626,19 @@ async function handleSend(parsed: ParsedArgs, io: ResolvedIo): Promise<number> {
 			case "sent":
 				line.inc("sent");
 				results.push({ email: e.email, status: "sent", id: e.id });
-				log(`${tag}✓ ${e.index}/${e.total} ${addressOf(e.index)}  ${e.subject}${
-					e.id ? `  (${e.id})` : ""
-				}`);
+				log(
+					`${tag}✓ ${e.index}/${e.total} ${addressOf(e.index)}  ${e.subject}${
+						e.id ? `  (${e.id})` : ""
+					}`,
+				);
 				break;
 			case "error":
 				line.inc("errors");
 				results.push({ email: e.email, status: "error", error: e.error });
 				log(
-					`${tag}✗ ${e.index}/${e.total} ${
-						addressOf(e.index)
-					}  attempt ${e.attempt}${e.gaveUp ? " (gave up)" : ""}: ${e.error}`,
+					`${tag}✗ ${e.index}/${e.total} ${addressOf(
+						e.index,
+					)}  attempt ${e.attempt}${e.gaveUp ? " (gave up)" : ""}: ${e.error}`,
 				);
 				break;
 			case "waiting": {
@@ -655,7 +661,9 @@ async function handleSend(parsed: ParsedArgs, io: ResolvedIo): Promise<number> {
 		interrupts++;
 		if (interrupts === 1) {
 			controller.abort();
-			log("Ctrl-C: finishing the current send, then stopping (press again to quit now)");
+			log(
+				"Ctrl-C: finishing the current send, then stopping (press again to quit now)",
+			);
 		} else {
 			line.stop({ text: "quit" });
 			io.exit(130);
@@ -683,7 +691,8 @@ async function handleSend(parsed: ParsedArgs, io: ResolvedIo): Promise<number> {
 		unsubscribe();
 	}
 
-	const finalText = `${tag}done: ${summary.sent} sent, ${summary.errors} failed` +
+	const finalText =
+		`${tag}done: ${summary.sent} sent, ${summary.errors} failed` +
 		`${summary.aborted ? ", interrupted" : ""}` +
 		`${
 			summary.sent + summary.errors < summary.total
@@ -763,7 +772,9 @@ export async function runCli(args: string[], io: CliIo = {}): Promise<number> {
 		} else {
 			resolved.err(`Error: ${message}`);
 		}
-		const usage = e instanceof UsageError || e instanceof ConfigError ||
+		const usage =
+			e instanceof UsageError ||
+			e instanceof ConfigError ||
 			e instanceof SmtpEnvError;
 		return usage ? 2 : 1;
 	}

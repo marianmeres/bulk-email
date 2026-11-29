@@ -259,29 +259,29 @@ export type RunEvent =
 	| { type: "verifying" }
 	| { type: "start"; total: number }
 	| {
-		type: "sending";
-		email: string;
-		index: number;
-		total: number;
-		attempt: number;
-	}
+			type: "sending";
+			email: string;
+			index: number;
+			total: number;
+			attempt: number;
+	  }
 	| {
-		type: "sent";
-		email: string;
-		index: number;
-		total: number;
-		id: string;
-		subject: string;
-	}
+			type: "sent";
+			email: string;
+			index: number;
+			total: number;
+			id: string;
+			subject: string;
+	  }
 	| {
-		type: "error";
-		email: string;
-		index: number;
-		total: number;
-		attempt: number;
-		error: string;
-		gaveUp: boolean;
-	}
+			type: "error";
+			email: string;
+			index: number;
+			total: number;
+			attempt: number;
+			error: string;
+			gaveUp: boolean;
+	  }
 	| { type: "waiting"; ms: number; index: number; total: number }
 	| { type: "aborted"; index: number; total: number }
 	| { type: "done"; summary: RunSummary };

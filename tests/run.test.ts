@@ -65,9 +65,18 @@ function harness() {
 }
 
 test("jitter: ±20 % around the base, 0 stays 0", () => {
-	assert.deepStrictEqual(jitter(1000, () => 0), 800);
-	assert.deepStrictEqual(jitter(1000, () => 0.5), 1000);
-	assert.deepStrictEqual(jitter(1000, () => 0.999), 1200);
+	assert.deepStrictEqual(
+		jitter(1000, () => 0),
+		800,
+	);
+	assert.deepStrictEqual(
+		jitter(1000, () => 0.5),
+		1000,
+	);
+	assert.deepStrictEqual(
+		jitter(1000, () => 0.999),
+		1200,
+	);
 	assert.deepStrictEqual(jitter(0), 0);
 });
 
@@ -89,20 +98,14 @@ test("selectQueue: only + limit; unknown --only address → ConfigError", () => 
 	assert.deepStrictEqual(selectQueue(plan, {}).length, 3);
 	assert.deepStrictEqual(
 		selectQueue(plan, { limit: 2 }).map((i) => i.recipient.email),
-		[
-			"a@x.com",
-			"b@x.com",
-		],
+		["a@x.com", "b@x.com"],
 	);
 	assert.deepStrictEqual(selectQueue(plan, { limit: 0 }), []);
 	assert.deepStrictEqual(
-		selectQueue(plan, { only: ["C@X.com", " b@x.com "] }).map((i) =>
-			i.recipient.email
+		selectQueue(plan, { only: ["C@X.com", " b@x.com "] }).map(
+			(i) => i.recipient.email,
 		),
-		[
-			"b@x.com",
-			"c@x.com",
-		],
+		["b@x.com", "c@x.com"],
 	);
 	assert.deepStrictEqual(selectQueue(plan, { only: ["c@x.com"], limit: 0 }), []);
 	assert.throws(
@@ -148,31 +151,37 @@ test("runPlan: happy path — ledger order, events, delays between (not after) s
 			["c@x.com", "Hi C", "Dear C", "Me <me@x.com>"],
 		],
 	);
-	assert.deepStrictEqual(h.ledger.map((e) => [e.email, e.status, e.attempt]), [
-		["a@x.com", "sending", 1],
-		["a@x.com", "sent", 1],
-		["b@x.com", "sending", 1],
-		["b@x.com", "sent", 1],
-		["c@x.com", "sending", 1],
-		["c@x.com", "sent", 1],
-	]);
+	assert.deepStrictEqual(
+		h.ledger.map((e) => [e.email, e.status, e.attempt]),
+		[
+			["a@x.com", "sending", 1],
+			["a@x.com", "sent", 1],
+			["b@x.com", "sending", 1],
+			["b@x.com", "sent", 1],
+			["c@x.com", "sending", 1],
+			["c@x.com", "sent", 1],
+		],
+	);
 	assert.deepStrictEqual(h.ledger[1].subject, "Hi A");
 	assert.deepStrictEqual(h.ledger[1].id, "mock-1");
 	assert.deepStrictEqual(h.ledger[0].ts < h.ledger[1].ts, true);
 	assert.deepStrictEqual(h.sleeps, [1000, 1000]);
-	assert.deepStrictEqual(h.events.map((e) => e.type), [
-		"verifying",
-		"start",
-		"sending",
-		"sent",
-		"waiting",
-		"sending",
-		"sent",
-		"waiting",
-		"sending",
-		"sent",
-		"done",
-	]);
+	assert.deepStrictEqual(
+		h.events.map((e) => e.type),
+		[
+			"verifying",
+			"start",
+			"sending",
+			"sent",
+			"waiting",
+			"sending",
+			"sent",
+			"waiting",
+			"sending",
+			"sent",
+			"done",
+		],
+	);
 	assert.deepStrictEqual(transport.verifyCount, 1);
 });
 
@@ -193,11 +202,10 @@ test("runPlan: html / replyTo / bcc are forwarded when present", async () => {
 		...h.opts,
 	});
 	const m = transport.getLastEmail()!;
-	assert.deepStrictEqual([m.html, m.replyTo, m.bcc], [
-		"<p>A</p>",
-		"r@x.com",
-		"me@x.com",
-	]);
+	assert.deepStrictEqual(
+		[m.html, m.replyTo, m.bcc],
+		["<p>A</p>", "r@x.com", "me@x.com"],
+	);
 	assert.deepStrictEqual(m.providerOptions, undefined); // only an explicit false turns it off
 });
 
@@ -288,7 +296,10 @@ test("runPlan: retry attempt numbering and gaveUp flag from the ledger", async (
 		...h.opts,
 	});
 	assert.deepStrictEqual(summary.errors, 1);
-	assert.deepStrictEqual(h.ledger.map((e) => e.attempt), [2, 2]);
+	assert.deepStrictEqual(
+		h.ledger.map((e) => e.attempt),
+		[2, 2],
+	);
 	const ev = h.events.find((e) => e.type === "error")!;
 	assert.deepStrictEqual(ev.type === "error" && ev.gaveUp, true); // attempt 2 of max 2
 });
@@ -321,12 +332,15 @@ test("runPlan: verify failure aborts before any ledger write", async () => {
 		failOnVerify: true,
 		errorMessage: "535 auth",
 	});
-	await assert.rejects(() =>
-		runPlan(plan, campaign.templates, {
-			transport,
-			settings: SETTINGS,
-			...h.opts,
-		}), (e: unknown) => e instanceof Error && e.message.includes("535 auth"));
+	await assert.rejects(
+		() =>
+			runPlan(plan, campaign.templates, {
+				transport,
+				settings: SETTINGS,
+				...h.opts,
+			}),
+		(e: unknown) => e instanceof Error && e.message.includes("535 auth"),
+	);
 	assert.deepStrictEqual(h.ledger, []);
 	assert.deepStrictEqual(transport.sentEmails, []);
 });
@@ -341,19 +355,25 @@ test("runPlan: verify is skipped when the queue is empty", async () => {
 		...h.opts,
 	});
 	assert.deepStrictEqual(summary.total, 0);
-	assert.deepStrictEqual(h.events.map((e) => e.type), ["start", "done"]);
+	assert.deepStrictEqual(
+		h.events.map((e) => e.type),
+		["start", "done"],
+	);
 });
 
 test("runPlan: missing sender → ConfigError before verify / ledger", async () => {
 	const { campaign, plan } = fixture();
 	const h = harness();
 	const transport = createMockTransport();
-	await assert.rejects(() =>
-		runPlan(plan, campaign.templates, {
-			transport,
-			settings: { delayMs: 0, maxAttempts: 1 },
-			...h.opts,
-		}), (e: unknown) => e instanceof ConfigError && e.message.includes("SMTP_FROM"));
+	await assert.rejects(
+		() =>
+			runPlan(plan, campaign.templates, {
+				transport,
+				settings: { delayMs: 0, maxAttempts: 1 },
+				...h.opts,
+			}),
+		(e: unknown) => e instanceof ConfigError && e.message.includes("SMTP_FROM"),
+	);
 	assert.deepStrictEqual(h.ledger, []);
 	assert.deepStrictEqual(transport.verifyCount, 0);
 });
@@ -405,7 +425,10 @@ test("runPlan: limit and only narrow the queue", async () => {
 		...h.opts,
 	});
 	assert.deepStrictEqual(summary.total, 1);
-	assert.deepStrictEqual(transport.sentEmails.map((m) => m.to), ["a@x.com"]);
+	assert.deepStrictEqual(
+		transport.sentEmails.map((m) => m.to),
+		["a@x.com"],
+	);
 });
 
 test("runPlan: abort signal — finishes the in-flight send, skips the delay, stops", async () => {
@@ -432,34 +455,36 @@ test("runPlan: abort signal — finishes the in-flight send, skips the delay, st
 		aborted: true,
 		dryRun: false,
 	});
-	assert.deepStrictEqual(h.ledger.map((e) => e.status), ["sending", "sent"]);
+	assert.deepStrictEqual(
+		h.ledger.map((e) => e.status),
+		["sending", "sent"],
+	);
 	assert.deepStrictEqual(h.sleeps, []);
-	assert.deepStrictEqual(h.events.map((e) => e.type), [
-		"verifying",
-		"start",
-		"sending",
-		"sent",
-		"aborted",
-		"done",
-	]);
+	assert.deepStrictEqual(
+		h.events.map((e) => e.type),
+		["verifying", "start", "sending", "sent", "aborted", "done"],
+	);
 });
 
 test("runPlan: appendLedger failure after send leaves a dangling 'sending' (surfaces as unknown)", async () => {
 	const { campaign, plan } = fixture("EMAIL,NAME\na@x.com,A\n");
 	const written: LedgerEntry[] = [];
 	const transport = createMockTransport();
-	await assert.rejects(() =>
-		runPlan(plan, campaign.templates, {
-			transport,
-			settings: SETTINGS,
-			appendLedger: (e) => {
-				if (e.status === "sent") {
-					return Promise.reject(new Error("disk full"));
-				}
-				written.push(e);
-				return Promise.resolve();
-			},
-		}), (e: unknown) => e instanceof Error && e.message.includes("disk full"));
+	await assert.rejects(
+		() =>
+			runPlan(plan, campaign.templates, {
+				transport,
+				settings: SETTINGS,
+				appendLedger: (e) => {
+					if (e.status === "sent") {
+						return Promise.reject(new Error("disk full"));
+					}
+					written.push(e);
+					return Promise.resolve();
+				},
+			}),
+		(e: unknown) => e instanceof Error && e.message.includes("disk full"),
+	);
 	assert.deepStrictEqual(transport.sentEmails.length, 1);
 	const replan = planCampaign(campaign, buildLedgerState(written), 2);
 	assert.deepStrictEqual(replan.items[0].status, "unknown");

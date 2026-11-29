@@ -100,10 +100,12 @@ export function resolveCampaignSettings(
 	overrides: SettingsOverrides = {},
 ): CampaignSettings {
 	const settings: CampaignSettings = {
-		delayMs: parseIntValue(overrides.delayMs, "--delay", 0) ??
+		delayMs:
+			parseIntValue(overrides.delayMs, "--delay", 0) ??
 			parseIntValue(env("DELAY_MS"), "DELAY_MS", 0) ??
 			DEFAULT_SETTINGS.delayMs,
-		maxAttempts: parseIntValue(overrides.maxAttempts, "--max-attempts", 1) ??
+		maxAttempts:
+			parseIntValue(overrides.maxAttempts, "--max-attempts", 1) ??
 			parseIntValue(env("MAX_ATTEMPTS"), "MAX_ATTEMPTS", 1) ??
 			DEFAULT_SETTINGS.maxAttempts,
 	};
@@ -115,7 +117,7 @@ export function resolveCampaignSettings(
 	if (bcc !== undefined) settings.bcc = bcc;
 	settings.preventThreading =
 		parseBoolValue(overrides.preventThreading, "preventThreading") ??
-			parseBoolValue(env("PREVENT_THREADING"), "PREVENT_THREADING") ??
-			DEFAULT_SETTINGS.preventThreading;
+		parseBoolValue(env("PREVENT_THREADING"), "PREVENT_THREADING") ??
+		DEFAULT_SETTINGS.preventThreading;
 	return settings;
 }

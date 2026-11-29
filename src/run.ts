@@ -78,9 +78,7 @@ export function selectQueue(
 		const all = new Set(plan.items.map((i) => i.recipient.email));
 		const unknown = [...wanted].filter((e) => !all.has(e));
 		if (unknown.length > 0) {
-			throw new ConfigError(
-				`--only: not in recipients.csv: ${unknown.join(", ")}`,
-			);
+			throw new ConfigError(`--only: not in recipients.csv: ${unknown.join(", ")}`);
 		}
 		queue = queue.filter((i) => wanted.has(i.recipient.email));
 	}
@@ -130,7 +128,7 @@ export async function runPlan(
 
 	// Fail fast: render everything before touching the network or the ledger.
 	const rendered: RenderedEmail[] = queue.map((item) =>
-		renderEmail(templates, item.recipient, settings)
+		renderEmail(templates, item.recipient, settings),
 	);
 
 	if (total > 0 && verify && !dryRun && typeof transport.verify === "function") {

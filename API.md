@@ -625,10 +625,10 @@ package export: the bin (npm) and `main.ts` run as a program (JSR) call it.
   counters, current recipient, `waiting N s`. Off automatically when stdout is
   not a TTY (a plain line per recipient is still printed) and with `--json`.
 - **`--json` shapes:**
-  - `send`: `{ ok, dir, sent, errors, total, aborted, dryRun, results: [{ email, status, id?, error? }] }`
-  - `status`: `{ ok, dir, counts, skipped, items: [{ email, address, row, status, attempts, lastError?, sentAt?, id?, emptyVariables?, interruptedAt? }] }`
-  - `verify`: `{ ok, transport, host }`
-  - any failure: `{ ok: false, error }` on stderr.
+    - `send`: `{ ok, dir, sent, errors, total, aborted, dryRun, results: [{ email, status, id?, error? }] }`
+    - `status`: `{ ok, dir, counts, skipped, items: [{ email, address, row, status, attempts, lastError?, sentAt?, id?, emptyVariables?, interruptedAt? }] }`
+    - `verify`: `{ ok, transport, host }`
+    - any failure: `{ ok: false, error }` on stderr.
 
 ### Exit codes
 
