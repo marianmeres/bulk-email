@@ -1,5 +1,7 @@
 /** Shared test helper: builds a throwaway campaign directory. */
-import { join } from "@std/path";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 export interface FixtureFiles {
 	subject?: string;
@@ -20,26 +22,26 @@ export const DEFAULT_FILES: Required<Omit<FixtureFiles, "html" | "env" | "ledger
 export async function makeCampaignDir(
 	files: FixtureFiles = {},
 ): Promise<{ dir: string; cleanup: () => Promise<void> }> {
-	const dir = await Deno.makeTempDir({ prefix: "bulk-email-test-" });
+	const dir = await mkdtemp(join(tmpdir(), "bulk-email-test-"));
 	const merged = { ...DEFAULT_FILES, ...files };
-	await Deno.writeTextFile(join(dir, "subject.txt"), merged.subject);
-	await Deno.writeTextFile(join(dir, "body.txt"), merged.body);
-	await Deno.writeTextFile(join(dir, "recipients.csv"), merged.recipients);
+	await writeFile(join(dir, "subject.txt"), merged.subject);
+	await writeFile(join(dir, "body.txt"), merged.body);
+	await writeFile(join(dir, "recipients.csv"), merged.recipients);
 	if (files.html !== undefined) {
-		await Deno.writeTextFile(join(dir, "body.html"), files.html);
+		await writeFile(join(dir, "body.html"), files.html);
 	}
-	if (files.env !== undefined) await Deno.writeTextFile(join(dir, ".env"), files.env);
+	if (files.env !== undefined) await writeFile(join(dir, ".env"), files.env);
 	if (files.ledger !== undefined) {
-		await Deno.writeTextFile(join(dir, "log.jsonl"), files.ledger);
+		await writeFile(join(dir, "log.jsonl"), files.ledger);
 	}
-	return { dir, cleanup: () => Deno.remove(dir, { recursive: true }) };
+	return { dir, cleanup: () => rm(dir, { recursive: true }) };
 }
 
 export async function readLedgerFile(dir: string): Promise<string> {
 	try {
-		return await Deno.readTextFile(join(dir, "log.jsonl"));
+		return await readFile(join(dir, "log.jsonl"), "utf8");
 	} catch (e) {
-		if (e instanceof Deno.errors.NotFound) return "";
+		if (e instanceof Error && "code" in e && e.code === "ENOENT") return "";
 		throw e;
 	}
 }

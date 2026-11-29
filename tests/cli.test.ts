@@ -1,5 +1,7 @@
-import { assertEquals, assertStringIncludes } from "@std/assert";
-import { join } from "@std/path";
+import assert from "node:assert/strict";
+import { rm, writeFile } from "node:fs/promises";
+import { test } from "node:test";
+import { join } from "node:path";
 import type { StatusLine, StatusLineOptions } from "@marianmeres/cli-status-line";
 import {
 	createMockTransport,
@@ -86,36 +88,36 @@ const allSent = (h: Harness) => h.transports.flatMap((t) => t.sentEmails);
 
 // --- meta ------------------------------------------------------------------
 
-Deno.test("cli: help / version / no command / unknown command", async () => {
+test("cli: help / version / no command / unknown command", async () => {
 	let h = makeIo();
-	assertEquals(await runCli([], h.io), 0);
-	assertStringIncludes(h.out.join("\n"), "Usage:");
+	assert.deepStrictEqual(await runCli([], h.io), 0);
+	assert.ok(h.out.join("\n").includes("Usage:"));
 	h = makeIo();
-	assertEquals(await runCli(["--help"], h.io), 0);
-	assertStringIncludes(h.out.join("\n"), "send <dir>");
+	assert.deepStrictEqual(await runCli(["--help"], h.io), 0);
+	assert.ok(h.out.join("\n").includes("send <dir>"));
 	h = makeIo();
-	assertEquals(await runCli(["version"], h.io), 0);
-	assertEquals(/^\d+\.\d+\.\d+/.test(h.out[0]), true);
+	assert.deepStrictEqual(await runCli(["version"], h.io), 0);
+	assert.deepStrictEqual(/^\d+\.\d+\.\d+/.test(h.out[0]), true);
 	h = makeIo();
-	assertEquals(await runCli(["--dry-run"], h.io), 2);
-	assertStringIncludes(h.err[0], "a command is required");
+	assert.deepStrictEqual(await runCli(["--dry-run"], h.io), 2);
+	assert.ok(h.err[0].includes("a command is required"));
 	h = makeIo();
-	assertEquals(await runCli(["frobnicate", "x"], h.io), 2);
-	assertStringIncludes(h.err[0], "unknown command");
+	assert.deepStrictEqual(await runCli(["frobnicate", "x"], h.io), 2);
+	assert.ok(h.err[0].includes("unknown command"));
 });
 
-Deno.test("cli: missing / nonexistent campaign dir → exit 2", async () => {
+test("cli: missing / nonexistent campaign dir → exit 2", async () => {
 	let h = makeIo();
-	assertEquals(await runCli(["status"], h.io), 2);
-	assertStringIncludes(h.err[0], "campaign directory is required");
+	assert.deepStrictEqual(await runCli(["status"], h.io), 2);
+	assert.ok(h.err[0].includes("campaign directory is required"));
 	h = makeIo();
-	assertEquals(await runCli(["status", "/nope/nada"], h.io), 2);
-	assertStringIncludes(h.err[0], "not found");
+	assert.deepStrictEqual(await runCli(["status", "/nope/nada"], h.io), 2);
+	assert.ok(h.err[0].includes("not found"));
 });
 
 // --- status ----------------------------------------------------------------
 
-Deno.test("cli status: text and json", async () => {
+test("cli status: text and json", async () => {
 	const { dir, cleanup } = await makeCampaignDir({
 		recipients:
 			"EMAIL,NAME\na@x.com,Alice\nb@x.com,\nA@X.COM,dup\nc@x.com,Carol\nd@x.com,Dan\n",
@@ -128,27 +130,25 @@ Deno.test("cli status: text and json", async () => {
 	});
 	try {
 		const h = makeIo();
-		assertEquals(await runCli(["status", dir], h.io), 0);
+		assert.deepStrictEqual(await runCli(["status", dir], h.io), 0);
 		const text = h.out.join("\n");
-		assertStringIncludes(
-			text,
-			"Recipients: 4 — 1 sent, 1 retry, 1 data-error, 1 unknown",
+		assert.ok(
+			text.includes("Recipients: 4 — 1 sent, 1 retry, 1 data-error, 1 unknown"),
 		);
-		assertStringIncludes(text, "Skipped CSV rows: row 3 duplicate of A@X.COM");
-		assertStringIncludes(text, "✓ sent       a@x.com  2026-09-09 10:00  Hello Alice");
-		assertStringIncludes(text, "! data-error b@x.com  empty: NAME");
-		assertStringIncludes(text, "↻ retry      c@x.com  1× error: timeout");
-		assertStringIncludes(
-			text,
-			"? unknown    d@x.com  interrupted mid-send 2026-09-09 10:02",
+		assert.ok(text.includes("Skipped CSV rows: row 3 duplicate of A@X.COM"));
+		assert.ok(text.includes("✓ sent       a@x.com  2026-09-09 10:00  Hello Alice"));
+		assert.ok(text.includes("! data-error b@x.com  empty: NAME"));
+		assert.ok(text.includes("↻ retry      c@x.com  1× error: timeout"));
+		assert.ok(
+			text.includes("? unknown    d@x.com  interrupted mid-send 2026-09-09 10:02"),
 		);
 
 		const j = makeIo();
-		assertEquals(await runCli(["status", dir, "--json"], j.io), 0);
+		assert.deepStrictEqual(await runCli(["status", dir, "--json"], j.io), 0);
 		const parsed = JSON.parse(j.out[0]);
-		assertEquals(parsed.ok, true);
-		assertEquals(parsed.counts.sent, 1);
-		assertEquals(parsed.items[0], {
+		assert.deepStrictEqual(parsed.ok, true);
+		assert.deepStrictEqual(parsed.counts.sent, 1);
+		assert.deepStrictEqual(parsed.items[0], {
 			email: "a@x.com",
 			address: "a@x.com",
 			row: 1,
@@ -157,23 +157,23 @@ Deno.test("cli status: text and json", async () => {
 			sentAt: "2026-09-09T10:00:00.000Z",
 			id: "<1>",
 		});
-		assertEquals(parsed.items[2].lastError, "timeout");
-		assertEquals(parsed.items[3].interruptedAt, "2026-09-09T10:02:00.000Z");
+		assert.deepStrictEqual(parsed.items[2].lastError, "timeout");
+		assert.deepStrictEqual(parsed.items[3].interruptedAt, "2026-09-09T10:02:00.000Z");
 	} finally {
 		await cleanup();
 	}
 });
 
-Deno.test("cli status: corrupt ledger / missing template column → exit 2", async () => {
+test("cli status: corrupt ledger / missing template column → exit 2", async () => {
 	const bad = await makeCampaignDir({ ledger: "garbage\n" });
 	const col = await makeCampaignDir({ subject: "Hi ${TITLE}" });
 	try {
 		let h = makeIo();
-		assertEquals(await runCli(["status", bad.dir], h.io), 2);
-		assertStringIncludes(h.err[0], "log.jsonl line 1");
+		assert.deepStrictEqual(await runCli(["status", bad.dir], h.io), 2);
+		assert.ok(h.err[0].includes("log.jsonl line 1"));
 		h = makeIo();
-		assertEquals(await runCli(["status", col.dir], h.io), 2);
-		assertStringIncludes(h.err[0], "TITLE");
+		assert.deepStrictEqual(await runCli(["status", col.dir], h.io), 2);
+		assert.ok(h.err[0].includes("TITLE"));
 	} finally {
 		await bad.cleanup();
 		await col.cleanup();
@@ -182,68 +182,77 @@ Deno.test("cli status: corrupt ledger / missing template column → exit 2", asy
 
 // --- preview ---------------------------------------------------------------
 
-Deno.test("cli preview: first row by default, --to, json, placeholder sender", async () => {
+test("cli preview: first row by default, --to, json, placeholder sender", async () => {
 	const { dir, cleanup } = await makeCampaignDir({ html: "<b>${NAME}</b>" });
 	try {
 		let h = makeIo();
-		assertEquals(await runCli(["preview", dir], h.io), 0);
+		assert.deepStrictEqual(await runCli(["preview", dir], h.io), 0);
 		let text = h.out.join("\n");
-		assertStringIncludes(text, "To:       a@x.com");
-		assertStringIncludes(text, "From:     <SMTP_FROM not set>");
-		assertStringIncludes(text, "Subject:  Hello Alice");
-		assertStringIncludes(text, "Status:   pending");
-		assertStringIncludes(text, "Dear Alice,");
-		assertStringIncludes(text, "--- html (12 chars) ---\n<b>Alice</b>");
+		assert.ok(text.includes("To:       a@x.com"));
+		assert.ok(text.includes("From:     <SMTP_FROM not set>"));
+		assert.ok(text.includes("Subject:  Hello Alice"));
+		assert.ok(text.includes("Status:   pending"));
+		assert.ok(text.includes("Dear Alice,"));
+		assert.ok(text.includes("--- html (12 chars) ---\n<b>Alice</b>"));
 		// Preventing threading is the default.
-		assertStringIncludes(
-			text,
-			"Headers:  unique References + X-Entity-Ref-ID per send (no Gmail threading)",
+		assert.ok(
+			text.includes(
+				"Headers:  unique References + X-Entity-Ref-ID per send (no Gmail threading)",
+			),
 		);
 
-		await Deno.writeTextFile(
+		await writeFile(
 			join(dir, ".env"),
 			"SMTP_FROM=Me <me@x.com>\nSMTP_REPLY_TO=r@x.com\nBCC=me@x.com\nPREVENT_THREADING=true\n",
 		);
 		h = makeIo();
-		assertEquals(await runCli(["preview", dir, "--to", "B@x.com"], h.io), 0);
+		assert.deepStrictEqual(
+			await runCli(["preview", dir, "--to", "B@x.com"], h.io),
+			0,
+		);
 		text = h.out.join("\n");
-		assertStringIncludes(text, "To:       b@x.com");
-		assertStringIncludes(text, "From:     Me <me@x.com>");
-		assertStringIncludes(text, "Reply-To: r@x.com");
-		assertStringIncludes(text, "Bcc:      me@x.com");
-		assertStringIncludes(
-			text,
-			"Headers:  unique References + X-Entity-Ref-ID per send (no Gmail threading)",
+		assert.ok(text.includes("To:       b@x.com"));
+		assert.ok(text.includes("From:     Me <me@x.com>"));
+		assert.ok(text.includes("Reply-To: r@x.com"));
+		assert.ok(text.includes("Bcc:      me@x.com"));
+		assert.ok(
+			text.includes(
+				"Headers:  unique References + X-Entity-Ref-ID per send (no Gmail threading)",
+			),
 		);
 
 		h = makeIo();
-		assertEquals(
+		assert.deepStrictEqual(
 			await runCli(["preview", dir, "--to", "c@x.com", "--json"], h.io),
 			0,
 		);
 		const j = JSON.parse(h.out[0]);
-		assertEquals(j.message.subject, "Hello Carol");
-		assertEquals(j.status, "pending");
-		assertEquals(j.preventThreading, true);
+		assert.deepStrictEqual(j.message.subject, "Hello Carol");
+		assert.deepStrictEqual(j.status, "pending");
+		assert.deepStrictEqual(j.preventThreading, true);
 
 		// ... and PREVENT_THREADING=false says so, in both output shapes.
-		await Deno.writeTextFile(
+		await writeFile(
 			join(dir, ".env"),
 			"SMTP_FROM=Me <me@x.com>\nPREVENT_THREADING=false\n",
 		);
 		h = makeIo();
-		assertEquals(await runCli(["preview", dir], h.io), 0);
-		assertStringIncludes(
-			h.out.join("\n"),
-			"Headers:  none added (PREVENT_THREADING=false — Gmail may thread sends)",
+		assert.deepStrictEqual(await runCli(["preview", dir], h.io), 0);
+		assert.ok(
+			h.out.join("\n").includes(
+				"Headers:  none added (PREVENT_THREADING=false — Gmail may thread sends)",
+			),
 		);
 		h = makeIo();
-		assertEquals(await runCli(["preview", dir, "--json"], h.io), 0);
-		assertEquals(JSON.parse(h.out[0]).preventThreading, false);
+		assert.deepStrictEqual(await runCli(["preview", dir, "--json"], h.io), 0);
+		assert.deepStrictEqual(JSON.parse(h.out[0]).preventThreading, false);
 
 		h = makeIo();
-		assertEquals(await runCli(["preview", dir, "--to", "zz@x.com"], h.io), 2);
-		assertStringIncludes(h.err[0], "zz@x.com");
+		assert.deepStrictEqual(
+			await runCli(["preview", dir, "--to", "zz@x.com"], h.io),
+			2,
+		);
+		assert.ok(h.err[0].includes("zz@x.com"));
 	} finally {
 		await cleanup();
 	}
@@ -251,22 +260,22 @@ Deno.test("cli preview: first row by default, --to, json, placeholder sender", a
 
 // --- verify ----------------------------------------------------------------
 
-Deno.test("cli verify: ok / missing SMTP_HOST / verify failure", async () => {
+test("cli verify: ok / missing SMTP_HOST / verify failure", async () => {
 	const { dir, cleanup } = await makeCampaignDir({ env: SMTP_ENV });
 	const bare = await makeCampaignDir();
 	try {
 		let h = makeIo();
-		assertEquals(await runCli(["verify", dir], h.io), 0);
-		assertStringIncludes(h.out[0], "connection + auth OK (smtp.test:2525)");
-		assertEquals(h.smtpOptions[0], { host: "smtp.test", port: 2525 });
+		assert.deepStrictEqual(await runCli(["verify", dir], h.io), 0);
+		assert.ok(h.out[0].includes("connection + auth OK (smtp.test:2525)"));
+		assert.deepStrictEqual(h.smtpOptions[0], { host: "smtp.test", port: 2525 });
 
 		h = makeIo();
-		assertEquals(await runCli(["verify", bare.dir], h.io), 2);
-		assertStringIncludes(h.err[0], "SMTP_HOST");
+		assert.deepStrictEqual(await runCli(["verify", bare.dir], h.io), 2);
+		assert.ok(h.err[0].includes("SMTP_HOST"));
 
 		h = makeIo({ mock: { failOnVerify: true, errorMessage: "535 nope" } });
-		assertEquals(await runCli(["verify", dir, "--json"], h.io), 1);
-		assertEquals(JSON.parse(h.err[0]), { ok: false, error: "535 nope" });
+		assert.deepStrictEqual(await runCli(["verify", dir, "--json"], h.io), 1);
+		assert.deepStrictEqual(JSON.parse(h.err[0]), { ok: false, error: "535 nope" });
 	} finally {
 		await cleanup();
 		await bare.cleanup();
@@ -275,39 +284,47 @@ Deno.test("cli verify: ok / missing SMTP_HOST / verify failure", async () => {
 
 // --- send ------------------------------------------------------------------
 
-Deno.test("cli send --dry-run: renders through the mock, writes nothing, needs no SMTP config", async () => {
+test("cli send --dry-run: renders through the mock, writes nothing, needs no SMTP config", async () => {
 	const { dir, cleanup } = await makeCampaignDir({ env: "SMTP_FROM=me@x.com\n" });
 	try {
 		const h = makeIo();
-		assertEquals(await runCli(["send", dir, "--dry-run"], h.io), 0);
-		assertEquals(h.transports, []); // mock created internally, never via createTransport
-		assertEquals(await readLedgerFile(dir), "");
-		assertEquals(h.log.filter((l) => l.startsWith("[dry-run] ✓")).length, 3);
-		assertStringIncludes(h.log[0], "[dry-run] ✓ 1/3 a@x.com  Hello Alice");
-		assertEquals(h.stopped, ["[dry-run] done: 3 sent, 0 failed"]);
-		assertEquals(h.confirms, []); // dry run never prompts
+		assert.deepStrictEqual(await runCli(["send", dir, "--dry-run"], h.io), 0);
+		assert.deepStrictEqual(h.transports, []); // mock created internally, never via createTransport
+		assert.deepStrictEqual(await readLedgerFile(dir), "");
+		assert.deepStrictEqual(
+			h.log.filter((l) => l.startsWith("[dry-run] ✓")).length,
+			3,
+		);
+		assert.ok(h.log[0].includes("[dry-run] ✓ 1/3 a@x.com  Hello Alice"));
+		assert.deepStrictEqual(h.stopped, ["[dry-run] done: 3 sent, 0 failed"]);
+		assert.deepStrictEqual(h.confirms, []); // dry run never prompts
 	} finally {
 		await cleanup();
 	}
 });
 
-Deno.test("cli send: -y sends, writes the ledger; a second run is a no-op (idempotent)", async () => {
+test("cli send: -y sends, writes the ledger; a second run is a no-op (idempotent)", async () => {
 	const { dir, cleanup } = await makeCampaignDir({ env: SMTP_ENV });
 	try {
 		const h = makeIo();
-		assertEquals(await runCli(["send", dir, "-y"], h.io), 0);
-		assertEquals(allSent(h).map((m) => m.to), ["a@x.com", "b@x.com", "c@x.com"]);
-		assertEquals(allSent(h)[0].from, "Me <me@x.com>");
-		assertEquals(h.transports[0].verifyCount, 1);
-		assertStringIncludes(
-			h.out.join("\n"),
-			'Sending 3 emails as "Me <me@x.com>" via smtp.test:2525',
+		assert.deepStrictEqual(await runCli(["send", dir, "-y"], h.io), 0);
+		assert.deepStrictEqual(allSent(h).map((m) => m.to), [
+			"a@x.com",
+			"b@x.com",
+			"c@x.com",
+		]);
+		assert.deepStrictEqual(allSent(h)[0].from, "Me <me@x.com>");
+		assert.deepStrictEqual(h.transports[0].verifyCount, 1);
+		assert.ok(
+			h.out.join("\n").includes(
+				'Sending 3 emails as "Me <me@x.com>" via smtp.test:2525',
+			),
 		);
-		assertEquals(h.stopped, ["done: 3 sent, 0 failed"]);
+		assert.deepStrictEqual(h.stopped, ["done: 3 sent, 0 failed"]);
 		const ledger = (await readLedgerFile(dir)).trim().split("\n").map((l) =>
 			JSON.parse(l)
 		);
-		assertEquals(ledger.map((e) => [e.email, e.status]), [
+		assert.deepStrictEqual(ledger.map((e) => [e.email, e.status]), [
 			["a@x.com", "sending"],
 			["a@x.com", "sent"],
 			["b@x.com", "sending"],
@@ -317,112 +334,118 @@ Deno.test("cli send: -y sends, writes the ledger; a second run is a no-op (idemp
 		]);
 
 		const again = makeIo();
-		assertEquals(await runCli(["send", dir, "-y"], again.io), 0);
-		assertEquals(again.transports, []); // no transport even created
-		assertStringIncludes(again.out.join("\n"), "Recipients: 3 — 3 sent");
-		assertEquals(again.out.at(-1), "Nothing to send.");
-		assertEquals((await readLedgerFile(dir)).trim().split("\n").length, 6);
+		assert.deepStrictEqual(await runCli(["send", dir, "-y"], again.io), 0);
+		assert.deepStrictEqual(again.transports, []); // no transport even created
+		assert.ok(again.out.join("\n").includes("Recipients: 3 — 3 sent"));
+		assert.deepStrictEqual(again.out.at(-1), "Nothing to send.");
+		assert.deepStrictEqual((await readLedgerFile(dir)).trim().split("\n").length, 6);
 	} finally {
 		await cleanup();
 	}
 });
 
-Deno.test("cli send: confirmation — non-tty without -y refuses; interactive 'no' aborts cleanly", async () => {
+test("cli send: confirmation — non-tty without -y refuses; interactive 'no' aborts cleanly", async () => {
 	const { dir, cleanup } = await makeCampaignDir({ env: SMTP_ENV });
 	try {
 		let h = makeIo();
-		assertEquals(await runCli(["send", dir], h.io), 2);
-		assertStringIncludes(h.err[0], "--yes");
-		assertEquals(await readLedgerFile(dir), "");
+		assert.deepStrictEqual(await runCli(["send", dir], h.io), 2);
+		assert.ok(h.err[0].includes("--yes"));
+		assert.deepStrictEqual(await readLedgerFile(dir), "");
 
 		h = makeIo({ isInteractive: () => true, confirm: () => false });
-		assertEquals(await runCli(["send", dir], h.io), 0);
-		assertEquals(h.out.at(-1), "Aborted, nothing sent.");
-		assertEquals(h.transports, []);
+		assert.deepStrictEqual(await runCli(["send", dir], h.io), 0);
+		assert.deepStrictEqual(h.out.at(-1), "Aborted, nothing sent.");
+		assert.deepStrictEqual(h.transports, []);
 
 		h = makeIo({ isInteractive: () => true });
-		assertEquals(await runCli(["send", dir], h.io), 0);
-		assertEquals(h.confirms, [
+		assert.deepStrictEqual(await runCli(["send", dir], h.io), 0);
+		assert.deepStrictEqual(h.confirms, [
 			'Send 3 emails as "Me <me@x.com>" via smtp.test:2525?',
 		]);
-		assertEquals(allSent(h).length, 3);
+		assert.deepStrictEqual(allSent(h).length, 3);
 	} finally {
 		await cleanup();
 	}
 });
 
-Deno.test("cli send: failures → exit 1, retried on re-run, gave up after MAX_ATTEMPTS", async () => {
+test("cli send: failures → exit 1, retried on re-run, gave up after MAX_ATTEMPTS", async () => {
 	const { dir, cleanup } = await makeCampaignDir({
 		env: SMTP_ENV + "MAX_ATTEMPTS=2\n",
 		recipients: "EMAIL,NAME\na@x.com,Alice\n",
 	});
 	try {
 		let h = makeIo({ mock: { failOnSend: true, errorMessage: "451 busy" } });
-		assertEquals(await runCli(["send", dir, "-y"], h.io), 1);
-		assertStringIncludes(h.log.join("\n"), "✗ 1/1 a@x.com  attempt 1: 451 busy");
-		assertEquals(h.stopped, ["done: 0 sent, 1 failed"]);
+		assert.deepStrictEqual(await runCli(["send", dir, "-y"], h.io), 1);
+		assert.ok(h.log.join("\n").includes("✗ 1/1 a@x.com  attempt 1: 451 busy"));
+		assert.deepStrictEqual(h.stopped, ["done: 0 sent, 1 failed"]);
 
 		h = makeIo({ mock: { failOnSend: true, errorMessage: "451 busy" } });
-		assertEquals(await runCli(["send", dir, "-y"], h.io), 1);
-		assertStringIncludes(h.out.join("\n"), "1 retry");
-		assertStringIncludes(h.log.join("\n"), "attempt 2 (gave up): 451 busy");
+		assert.deepStrictEqual(await runCli(["send", dir, "-y"], h.io), 1);
+		assert.ok(h.out.join("\n").includes("1 retry"));
+		assert.ok(h.log.join("\n").includes("attempt 2 (gave up): 451 busy"));
 
 		h = makeIo();
-		assertEquals(await runCli(["send", dir, "-y"], h.io), 0);
-		assertStringIncludes(h.out.join("\n"), "1 gave-up");
-		assertEquals(h.out.at(-1), "Nothing to send.");
+		assert.deepStrictEqual(await runCli(["send", dir, "-y"], h.io), 0);
+		assert.ok(h.out.join("\n").includes("1 gave-up"));
+		assert.deepStrictEqual(h.out.at(-1), "Nothing to send.");
 
 		const s = makeIo();
 		await runCli(["status", dir], s.io);
-		assertStringIncludes(
-			s.out.join("\n"),
-			"✗ gave-up    a@x.com  2× error: 451 busy",
-		);
+		assert.ok(s.out.join("\n").includes("✗ gave-up    a@x.com  2× error: 451 busy"));
 
 		// --max-attempts on the CLI raises the bar → retry again.
 		h = makeIo();
-		assertEquals(await runCli(["send", dir, "-y", "--max-attempts", "3"], h.io), 0);
-		assertEquals(allSent(h).length, 1);
+		assert.deepStrictEqual(
+			await runCli(["send", dir, "-y", "--max-attempts", "3"], h.io),
+			0,
+		);
+		assert.deepStrictEqual(allSent(h).length, 1);
 	} finally {
 		await cleanup();
 	}
 });
 
-Deno.test("cli send: --limit then continue; --only; --only already sent is explained", async () => {
+test("cli send: --limit then continue; --only; --only already sent is explained", async () => {
 	const { dir, cleanup } = await makeCampaignDir({ env: SMTP_ENV });
 	try {
 		let h = makeIo();
-		assertEquals(await runCli(["send", dir, "-y", "--limit", "1"], h.io), 0);
-		assertEquals(allSent(h).map((m) => m.to), ["a@x.com"]);
+		assert.deepStrictEqual(
+			await runCli(["send", dir, "-y", "--limit", "1"], h.io),
+			0,
+		);
+		assert.deepStrictEqual(allSent(h).map((m) => m.to), ["a@x.com"]);
 
 		h = makeIo();
-		assertEquals(
+		assert.deepStrictEqual(
 			await runCli(["send", dir, "-y", "--only", "c@x.com,a@x.com"], h.io),
 			0,
 		);
-		assertEquals(allSent(h).map((m) => m.to), ["c@x.com"]);
-		assertStringIncludes(h.out.join("\n"), "✓ a@x.com: sent — skipped");
+		assert.deepStrictEqual(allSent(h).map((m) => m.to), ["c@x.com"]);
+		assert.ok(h.out.join("\n").includes("✓ a@x.com: sent — skipped"));
 
 		h = makeIo();
-		assertEquals(
+		assert.deepStrictEqual(
 			await runCli(["send", dir, "-y", "--only", "nobody@x.com"], h.io),
 			2,
 		);
-		assertStringIncludes(h.err[0], "nobody@x.com");
+		assert.ok(h.err[0].includes("nobody@x.com"));
 
 		h = makeIo();
-		assertEquals(await runCli(["send", dir, "-y"], h.io), 0);
-		assertEquals(allSent(h).map((m) => m.to), ["b@x.com"]);
+		assert.deepStrictEqual(await runCli(["send", dir, "-y"], h.io), 0);
+		assert.deepStrictEqual(allSent(h).map((m) => m.to), ["b@x.com"]);
 
 		h = makeIo();
-		assertEquals(await runCli(["send", dir, "-y", "--limit", "x"], h.io), 2);
-		assertStringIncludes(h.err[0], "--limit");
+		assert.deepStrictEqual(
+			await runCli(["send", dir, "-y", "--limit", "x"], h.io),
+			2,
+		);
+		assert.ok(h.err[0].includes("--limit"));
 	} finally {
 		await cleanup();
 	}
 });
 
-Deno.test("cli send: config problems fail before the prompt and before any transport", async () => {
+test("cli send: config problems fail before the prompt and before any transport", async () => {
 	const noFrom = await makeCampaignDir({ env: "SMTP_HOST=smtp.test\n" });
 	const noHost = await makeCampaignDir({ env: "SMTP_FROM=me@x.com\n" });
 	const blank = await makeCampaignDir({
@@ -434,25 +457,25 @@ Deno.test("cli send: config problems fail before the prompt and before any trans
 	});
 	try {
 		let h = makeIo({ isInteractive: () => true });
-		assertEquals(await runCli(["send", noFrom.dir], h.io), 2);
-		assertStringIncludes(h.err[0], "SMTP_FROM");
-		assertEquals(h.confirms, []);
+		assert.deepStrictEqual(await runCli(["send", noFrom.dir], h.io), 2);
+		assert.ok(h.err[0].includes("SMTP_FROM"));
+		assert.deepStrictEqual(h.confirms, []);
 
 		h = makeIo({ isInteractive: () => true });
-		assertEquals(await runCli(["send", noHost.dir], h.io), 2);
-		assertStringIncludes(h.err[0], "SMTP_HOST");
-		assertEquals(h.confirms, []);
+		assert.deepStrictEqual(await runCli(["send", noHost.dir], h.io), 2);
+		assert.ok(h.err[0].includes("SMTP_HOST"));
+		assert.deepStrictEqual(h.confirms, []);
 
 		h = makeIo({ isInteractive: () => true });
-		assertEquals(await runCli(["send", badBool.dir], h.io), 2);
-		assertStringIncludes(h.err[0], "PREVENT_THREADING");
-		assertEquals(h.confirms, []);
+		assert.deepStrictEqual(await runCli(["send", badBool.dir], h.io), 2);
+		assert.ok(h.err[0].includes("PREVENT_THREADING"));
+		assert.deepStrictEqual(h.confirms, []);
 
 		// data-error rows are reported and excluded; the rest goes out.
 		h = makeIo();
-		assertEquals(await runCli(["send", blank.dir, "-y"], h.io), 0);
-		assertStringIncludes(h.out.join("\n"), "1 pending, 1 data-error");
-		assertEquals(allSent(h).map((m) => m.to), ["b@x.com"]);
+		assert.deepStrictEqual(await runCli(["send", blank.dir, "-y"], h.io), 0);
+		assert.ok(h.out.join("\n").includes("1 pending, 1 data-error"));
+		assert.deepStrictEqual(allSent(h).map((m) => m.to), ["b@x.com"]);
 	} finally {
 		await noFrom.cleanup();
 		await noHost.cleanup();
@@ -461,48 +484,51 @@ Deno.test("cli send: config problems fail before the prompt and before any trans
 	}
 });
 
-Deno.test("cli send: SMTP verify failure → exit 1, nothing sent, ledger untouched", async () => {
+test("cli send: SMTP verify failure → exit 1, nothing sent, ledger untouched", async () => {
 	const { dir, cleanup } = await makeCampaignDir({ env: SMTP_ENV });
 	try {
 		const h = makeIo({
 			mock: { failOnVerify: true, errorMessage: "535 bad credentials" },
 		});
-		assertEquals(await runCli(["send", dir, "-y"], h.io), 1);
-		assertStringIncludes(h.err[0], "535 bad credentials");
-		assertEquals(await readLedgerFile(dir), "");
-		assertEquals(h.stopped.length, 1); // status line was stopped on the error path
+		assert.deepStrictEqual(await runCli(["send", dir, "-y"], h.io), 1);
+		assert.ok(h.err[0].includes("535 bad credentials"));
+		assert.deepStrictEqual(await readLedgerFile(dir), "");
+		assert.deepStrictEqual(h.stopped.length, 1); // status line was stopped on the error path
 
 		const nv = makeIo({ mock: { failOnVerify: true } });
-		assertEquals(await runCli(["send", dir, "-y", "--no-verify"], nv.io), 0);
-		assertEquals(allSent(nv).length, 3);
+		assert.deepStrictEqual(
+			await runCli(["send", dir, "-y", "--no-verify"], nv.io),
+			0,
+		);
+		assert.deepStrictEqual(allSent(nv).length, 3);
 	} finally {
 		await cleanup();
 	}
 });
 
-Deno.test("cli send --json: single summary object, no transcript", async () => {
+test("cli send --json: single summary object, no transcript", async () => {
 	const { dir, cleanup } = await makeCampaignDir({ env: SMTP_ENV });
 	try {
 		const h = makeIo();
-		assertEquals(await runCli(["send", dir, "-y", "--json"], h.io), 0);
-		assertEquals(h.log, []);
-		assertEquals(h.out.length, 1);
+		assert.deepStrictEqual(await runCli(["send", dir, "-y", "--json"], h.io), 0);
+		assert.deepStrictEqual(h.log, []);
+		assert.deepStrictEqual(h.out.length, 1);
 		const j = JSON.parse(h.out[0]);
-		assertEquals(j.ok, true);
-		assertEquals(j.sent, 3);
-		assertEquals(j.results.length, 3);
-		assertEquals(j.results[0].email, "a@x.com");
-		assertEquals(j.results[0].status, "sent");
+		assert.deepStrictEqual(j.ok, true);
+		assert.deepStrictEqual(j.sent, 3);
+		assert.deepStrictEqual(j.results.length, 3);
+		assert.deepStrictEqual(j.results[0].email, "a@x.com");
+		assert.deepStrictEqual(j.results[0].status, "sent");
 
 		const again = makeIo();
-		assertEquals(await runCli(["send", dir, "-y", "--json"], again.io), 0);
-		assertEquals(JSON.parse(again.out[0]).total, 0);
+		assert.deepStrictEqual(await runCli(["send", dir, "-y", "--json"], again.io), 0);
+		assert.deepStrictEqual(JSON.parse(again.out[0]).total, 0);
 	} finally {
 		await cleanup();
 	}
 });
 
-Deno.test("cli send: Ctrl-C once stops after the in-flight send; twice exits 130", async () => {
+test("cli send: Ctrl-C once stops after the in-flight send; twice exits 130", async () => {
 	const { dir, cleanup } = await makeCampaignDir({ env: SMTP_ENV });
 	try {
 		const h = makeIo();
@@ -518,16 +544,16 @@ Deno.test("cli send: Ctrl-C once stops after the in-flight send; twice exits 130
 			};
 			return t;
 		};
-		assertEquals(await runCli(["send", dir, "-y"], h.io), 0);
-		assertEquals(allSent(h).map((m) => m.to), ["a@x.com"]);
-		assertStringIncludes(h.log.join("\n"), "Ctrl-C: finishing the current send");
-		assertStringIncludes(h.log.join("\n"), "interrupted — stopped before 2/3");
-		assertEquals(h.stopped, [
+		assert.deepStrictEqual(await runCli(["send", dir, "-y"], h.io), 0);
+		assert.deepStrictEqual(allSent(h).map((m) => m.to), ["a@x.com"]);
+		assert.ok(h.log.join("\n").includes("Ctrl-C: finishing the current send"));
+		assert.ok(h.log.join("\n").includes("interrupted — stopped before 2/3"));
+		assert.deepStrictEqual(h.stopped, [
 			"done: 1 sent, 0 failed, interrupted (2 not attempted)",
 		]);
-		assertEquals(h.interrupt, undefined); // handler unsubscribed
+		assert.deepStrictEqual(h.interrupt, undefined); // handler unsubscribed
 		const ledger = (await readLedgerFile(dir)).trim().split("\n");
-		assertEquals(ledger.length, 2); // sending + sent for a@x.com only
+		assert.deepStrictEqual(ledger.length, 2); // sending + sent for a@x.com only
 
 		const h2 = makeIo();
 		h2.io.createTransport = (): EmailTransport => {
@@ -543,19 +569,19 @@ Deno.test("cli send: Ctrl-C once stops after the in-flight send; twice exits 130
 			return t;
 		};
 		await runCli(["send", dir, "-y"], h2.io);
-		assertEquals(h2.exits, [130]);
+		assert.deepStrictEqual(h2.exits, [130]);
 	} finally {
 		await cleanup();
 	}
 });
 
-Deno.test("cli send: --env-file replaces <dir>/.env; process env wins", async () => {
+test("cli send: --env-file replaces <dir>/.env; process env wins", async () => {
 	const { dir, cleanup } = await makeCampaignDir({
 		env: "SMTP_HOST=dir.host\nSMTP_FROM=dir@x.com\n",
 	});
 	try {
 		const shared = join(dir, "..", `bulk-email-shared-${crypto.randomUUID()}.env`);
-		await Deno.writeTextFile(
+		await writeFile(
 			shared,
 			"SMTP_HOST=shared.host\nSMTP_FROM=shared@x.com\nDELAY_MS=0\n",
 		);
@@ -563,14 +589,14 @@ Deno.test("cli send: --env-file replaces <dir>/.env; process env wins", async ()
 			const h = makeIo({
 				env: (k) => (k === "SMTP_FROM" ? "proc@x.com" : undefined),
 			});
-			assertEquals(
+			assert.deepStrictEqual(
 				await runCli(["send", dir, "-y", "--env-file", shared], h.io),
 				0,
 			);
-			assertEquals(h.smtpOptions[0].host, "shared.host");
-			assertEquals(allSent(h)[0].from, "proc@x.com");
+			assert.deepStrictEqual(h.smtpOptions[0].host, "shared.host");
+			assert.deepStrictEqual(allSent(h)[0].from, "proc@x.com");
 		} finally {
-			await Deno.remove(shared);
+			await rm(shared);
 		}
 	} finally {
 		await cleanup();

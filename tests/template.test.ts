@@ -1,4 +1,5 @@
-import { assertEquals, assertThrows } from "@std/assert";
+import assert from "node:assert/strict";
+import { test } from "node:test";
 import {
 	assertStrictVariablesHaveColumns,
 	extractCampaignVariables,
@@ -15,11 +16,11 @@ const recipient = (context: Record<string, string>, row = 1): Recipient => ({
 	context,
 });
 
-Deno.test("extractTemplateVariables: braced, unbraced, fallbacks, assertions, escapes", () => {
+test("extractTemplateVariables: braced, unbraced, fallbacks, assertions, escapes", () => {
 	const vars = extractTemplateVariables(
 		"Hi ${NAME}, $CITY, ${REGION:-Europe}, ${OPT-x}, ${FLAG:+yes}, ${ID:?required}, ${ID!}, $$100 $$NOT, ${lower}",
 	);
-	assertEquals(vars, [
+	assert.deepStrictEqual(vars, [
 		{ name: "NAME", strict: true },
 		{ name: "CITY", strict: true },
 		{ name: "REGION", strict: false },
@@ -30,32 +31,35 @@ Deno.test("extractTemplateVariables: braced, unbraced, fallbacks, assertions, es
 	]);
 });
 
-Deno.test("extractTemplateVariables: a name is strict if any reference is strict", () => {
-	assertEquals(extractTemplateVariables("${A:-x} and ${A}"), [{
+test("extractTemplateVariables: a name is strict if any reference is strict", () => {
+	assert.deepStrictEqual(extractTemplateVariables("${A:-x} and ${A}"), [{
 		name: "A",
 		strict: true,
 	}]);
-	assertEquals(extractTemplateVariables("${A} and ${A:-x}"), [{
+	assert.deepStrictEqual(extractTemplateVariables("${A} and ${A:-x}"), [{
 		name: "A",
 		strict: true,
 	}]);
 });
 
-Deno.test("extractTemplateVariables: exact column key wins over operator parsing", () => {
-	assertEquals(extractTemplateVariables("${my-var}", ["my-var"]), [{
+test("extractTemplateVariables: exact column key wins over operator parsing", () => {
+	assert.deepStrictEqual(extractTemplateVariables("${my-var}", ["my-var"]), [{
 		name: "my-var",
 		strict: true,
 	}]);
-	assertEquals(extractTemplateVariables("${my-var}"), [{ name: "my", strict: false }]);
+	assert.deepStrictEqual(extractTemplateVariables("${my-var}"), [{
+		name: "my",
+		strict: false,
+	}]);
 });
 
-Deno.test("extractTemplateVariables: lowercase unbraced is literal, unterminated brace ignored", () => {
-	assertEquals(extractTemplateVariables("$name and ${OPEN"), []);
-	assertEquals(extractTemplateVariables("price $5 and $ alone"), []);
+test("extractTemplateVariables: lowercase unbraced is literal, unterminated brace ignored", () => {
+	assert.deepStrictEqual(extractTemplateVariables("$name and ${OPEN"), []);
+	assert.deepStrictEqual(extractTemplateVariables("price $5 and $ alone"), []);
 });
 
-Deno.test("extractCampaignVariables: merges subject/text/html", () => {
-	assertEquals(
+test("extractCampaignVariables: merges subject/text/html", () => {
+	assert.deepStrictEqual(
 		extractCampaignVariables({ subject: "${A}", text: "${B:-x}", html: "${B} ${C}" }),
 		[{ name: "A", strict: true }, { name: "B", strict: true }, {
 			name: "C",
@@ -64,27 +68,28 @@ Deno.test("extractCampaignVariables: merges subject/text/html", () => {
 	);
 });
 
-Deno.test("assertStrictVariablesHaveColumns: passes / throws naming the missing ones", () => {
+test("assertStrictVariablesHaveColumns: passes / throws naming the missing ones", () => {
 	assertStrictVariablesHaveColumns({ subject: "${A}", text: "${B:-x} ${C}" }, [
 		"A",
 		"C",
 		"EMAIL",
 	]);
-	const e = assertThrows(
+	assert.throws(
 		() =>
 			assertStrictVariablesHaveColumns({ subject: "${A} ${D}", text: "${B:-x}" }, [
 				"A",
 				"EMAIL",
 			]),
-		ConfigError,
+		(e: unknown) =>
+			e instanceof ConfigError &&
+			e.message.includes("D") &&
+			e.message.includes("${D:-fallback}"),
 	);
-	assertEquals(e.message.includes("D"), true);
-	assertEquals(e.message.includes("${D:-fallback}"), true);
 });
 
-Deno.test("findEmptyStrictVariables: blank or missing strict values; fallbacks ignored", () => {
+test("findEmptyStrictVariables: blank or missing strict values; fallbacks ignored", () => {
 	const tpl = { subject: "${NAME}", text: "${CITY:-BA} ${TITLE}" };
-	assertEquals(
+	assert.deepStrictEqual(
 		findEmptyStrictVariables(
 			tpl,
 			recipient({ EMAIL: "a@b.com", NAME: " ", CITY: "" }),
@@ -92,7 +97,7 @@ Deno.test("findEmptyStrictVariables: blank or missing strict values; fallbacks i
 		),
 		["NAME", "TITLE"],
 	);
-	assertEquals(
+	assert.deepStrictEqual(
 		findEmptyStrictVariables(
 			tpl,
 			recipient({ EMAIL: "a@b.com", NAME: "X", TITLE: "Dr." }),
@@ -102,7 +107,7 @@ Deno.test("findEmptyStrictVariables: blank or missing strict values; fallbacks i
 	);
 });
 
-Deno.test("renderEmail: interpolates, single-line subject, optional fields", () => {
+test("renderEmail: interpolates, single-line subject, optional fields", () => {
 	const r = renderEmail(
 		{
 			subject: "  Hello ${NAME}\n  again ",
@@ -118,7 +123,7 @@ Deno.test("renderEmail: interpolates, single-line subject, optional fields", () 
 			maxAttempts: 1,
 		},
 	);
-	assertEquals(r, {
+	assert.deepStrictEqual(r, {
 		to: "A@B.com",
 		from: "Me <me@x.com>",
 		subject: "Hello Müller again",
@@ -129,29 +134,28 @@ Deno.test("renderEmail: interpolates, single-line subject, optional fields", () 
 	});
 });
 
-Deno.test("renderEmail: no html → no html key; no replyTo/bcc → absent", () => {
+test("renderEmail: no html → no html key; no replyTo/bcc → absent", () => {
 	const r = renderEmail({ subject: "s", text: "t" }, recipient({ EMAIL: "a@b.com" }), {
 		from: "f@x.com",
 		delayMs: 0,
 		maxAttempts: 1,
 	});
-	assertEquals(Object.keys(r).sort(), ["from", "subject", "text", "to"]);
+	assert.deepStrictEqual(Object.keys(r).sort(), ["from", "subject", "text", "to"]);
 });
 
-Deno.test("renderEmail: missing from → ConfigError", () => {
-	assertThrows(
+test("renderEmail: missing from → ConfigError", () => {
+	assert.throws(
 		() =>
 			renderEmail({ subject: "s", text: "t" }, recipient({ EMAIL: "a@b.com" }), {
 				delayMs: 0,
 				maxAttempts: 1,
 			}),
-		ConfigError,
-		"SMTP_FROM",
+		(e: unknown) => e instanceof ConfigError && e.message.includes("SMTP_FROM"),
 	);
 });
 
-Deno.test("renderEmail: interpolate assertion → ConfigError with row + email", () => {
-	const e = assertThrows(
+test("renderEmail: interpolate assertion → ConfigError with row + email", () => {
+	assert.throws(
 		() =>
 			renderEmail(
 				{ subject: "s", text: "${X:?X is required}" },
@@ -162,7 +166,7 @@ Deno.test("renderEmail: interpolate assertion → ConfigError with row + email",
 					maxAttempts: 1,
 				},
 			),
-		ConfigError,
+		(e: unknown) =>
+			e instanceof ConfigError && e.message === "row 7 (a@b.com): X is required",
 	);
-	assertEquals(e.message, "row 7 (a@b.com): X is required");
 });

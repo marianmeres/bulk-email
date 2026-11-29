@@ -1,4 +1,5 @@
-import { assertEquals, assertThrows } from "@std/assert";
+import assert from "node:assert/strict";
+import { test } from "node:test";
 import { buildLedgerState } from "../src/ledger.ts";
 import { planCampaign } from "../src/plan.ts";
 import { parseRecipients } from "../src/recipients.ts";
@@ -43,9 +44,9 @@ const LEDGER = buildLedgerState([
 	e({ email: "deadblank@x.com", status: "sending" }),
 ]);
 
-Deno.test("planCampaign: statuses, precedence, counts, queue order", () => {
+test("planCampaign: statuses, precedence, counts, queue order", () => {
 	const plan = planCampaign(campaign(CSV), LEDGER, 3);
-	assertEquals(
+	assert.deepStrictEqual(
 		plan.items.map((i) => [i.recipient.email, i.status, i.attempts]),
 		[
 			["sent@x.com", "sent", 0],
@@ -58,7 +59,7 @@ Deno.test("planCampaign: statuses, precedence, counts, queue order", () => {
 			["deadblank@x.com", "unknown", 0], // unknown wins over the data problem
 		],
 	);
-	assertEquals(plan.counts, {
+	assert.deepStrictEqual(plan.counts, {
 		sent: 2,
 		pending: 1,
 		retry: 1,
@@ -66,51 +67,51 @@ Deno.test("planCampaign: statuses, precedence, counts, queue order", () => {
 		"data-error": 1,
 		unknown: 2,
 	});
-	assertEquals(plan.queue.map((i) => i.recipient.email), [
+	assert.deepStrictEqual(plan.queue.map((i) => i.recipient.email), [
 		"pending@x.com",
 		"retry@x.com",
 	]);
-	assertEquals(plan.items[2].lastError, "timeout");
-	assertEquals(plan.items[3].lastError, "e3");
-	assertEquals(plan.items[0].sentEntry?.id, "<1>");
-	assertEquals(plan.items[4].emptyVariables, ["NAME"]);
-	assertEquals(plan.items[5].danglingEntry?.status, "sending");
+	assert.deepStrictEqual(plan.items[2].lastError, "timeout");
+	assert.deepStrictEqual(plan.items[3].lastError, "e3");
+	assert.deepStrictEqual(plan.items[0].sentEntry?.id, "<1>");
+	assert.deepStrictEqual(plan.items[4].emptyVariables, ["NAME"]);
+	assert.deepStrictEqual(plan.items[5].danglingEntry?.status, "sending");
 });
 
-Deno.test("planCampaign: maxAttempts boundary", () => {
+test("planCampaign: maxAttempts boundary", () => {
 	const plan4 = planCampaign(campaign(CSV), LEDGER, 4);
-	assertEquals(plan4.items[3].status, "retry"); // 3 errors < 4
+	assert.deepStrictEqual(plan4.items[3].status, "retry"); // 3 errors < 4
 	const plan1 = planCampaign(campaign(CSV), LEDGER, 1);
-	assertEquals(plan1.items[2].status, "gave-up"); // 1 error >= 1
+	assert.deepStrictEqual(plan1.items[2].status, "gave-up"); // 1 error >= 1
 });
 
-Deno.test("planCampaign: strict variable without a column → ConfigError before anything else", () => {
-	assertThrows(
-		() =>
-			planCampaign(
-				campaign("EMAIL,NAME\na@x.com,A\n", "Hi ${TITLE} ${NAME}"),
-				buildLedgerState([]),
-				3,
-			),
-		ConfigError,
-		"TITLE",
-	);
+test("planCampaign: strict variable without a column → ConfigError before anything else", () => {
+	assert.throws(() =>
+		planCampaign(
+			campaign("EMAIL,NAME\na@x.com,A\n", "Hi ${TITLE} ${NAME}"),
+			buildLedgerState([]),
+			3,
+		), (e: unknown) => e instanceof ConfigError && e.message.includes("TITLE"));
 });
 
-Deno.test("planCampaign: optional variable without a column is fine", () => {
+test("planCampaign: optional variable without a column is fine", () => {
 	const plan = planCampaign(
 		campaign("EMAIL,NAME\na@x.com,A\n", "Hi ${NAME}", "${PS:-none}"),
 		buildLedgerState([]),
 		3,
 	);
-	assertEquals(plan.queue.length, 1);
+	assert.deepStrictEqual(plan.queue.length, 1);
 });
 
-Deno.test("planCampaign: skipped CSV rows are carried through", () => {
+test("planCampaign: skipped CSV rows are carried through", () => {
 	const plan = planCampaign(
 		campaign("EMAIL,NAME\na@x.com,A\nA@X.COM,dup\n"),
 		buildLedgerState([]),
 		3,
 	);
-	assertEquals(plan.skipped, [{ row: 2, reason: "duplicate", email: "A@X.COM" }]);
+	assert.deepStrictEqual(plan.skipped, [{
+		row: 2,
+		reason: "duplicate",
+		email: "A@X.COM",
+	}]);
 });

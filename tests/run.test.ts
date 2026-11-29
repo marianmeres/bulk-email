@@ -1,4 +1,5 @@
-import { assertEquals, assertMatch, assertRejects, assertThrows } from "@std/assert";
+import assert from "node:assert/strict";
+import { test } from "node:test";
 import { createMockTransport } from "@marianmeres/send-email";
 import { buildLedgerState } from "../src/ledger.ts";
 import { planCampaign } from "../src/plan.ts";
@@ -63,17 +64,17 @@ function harness() {
 	};
 }
 
-Deno.test("jitter: ±20 % around the base, 0 stays 0", () => {
-	assertEquals(jitter(1000, () => 0), 800);
-	assertEquals(jitter(1000, () => 0.5), 1000);
-	assertEquals(jitter(1000, () => 0.999), 1200);
-	assertEquals(jitter(0), 0);
+test("jitter: ±20 % around the base, 0 stays 0", () => {
+	assert.deepStrictEqual(jitter(1000, () => 0), 800);
+	assert.deepStrictEqual(jitter(1000, () => 0.5), 1000);
+	assert.deepStrictEqual(jitter(1000, () => 0.999), 1200);
+	assert.deepStrictEqual(jitter(0), 0);
 });
 
-Deno.test("defaultSleep: resolves after the timeout and immediately when aborted", async () => {
+test("defaultSleep: resolves after the timeout and immediately when aborted", async () => {
 	const t0 = Date.now();
 	await defaultSleep(20);
-	assertEquals(Date.now() - t0 >= 15, true);
+	assert.deepStrictEqual(Date.now() - t0 >= 15, true);
 	const ac = new AbortController();
 	const p = defaultSleep(10_000, ac.signal);
 	ac.abort();
@@ -83,15 +84,18 @@ Deno.test("defaultSleep: resolves after the timeout and immediately when aborted
 	await defaultSleep(10_000, pre.signal);
 });
 
-Deno.test("selectQueue: only + limit; unknown --only address → ConfigError", () => {
+test("selectQueue: only + limit; unknown --only address → ConfigError", () => {
 	const { plan } = fixture();
-	assertEquals(selectQueue(plan, {}).length, 3);
-	assertEquals(selectQueue(plan, { limit: 2 }).map((i) => i.recipient.email), [
-		"a@x.com",
-		"b@x.com",
-	]);
-	assertEquals(selectQueue(plan, { limit: 0 }), []);
-	assertEquals(
+	assert.deepStrictEqual(selectQueue(plan, {}).length, 3);
+	assert.deepStrictEqual(
+		selectQueue(plan, { limit: 2 }).map((i) => i.recipient.email),
+		[
+			"a@x.com",
+			"b@x.com",
+		],
+	);
+	assert.deepStrictEqual(selectQueue(plan, { limit: 0 }), []);
+	assert.deepStrictEqual(
 		selectQueue(plan, { only: ["C@X.com", " b@x.com "] }).map((i) =>
 			i.recipient.email
 		),
@@ -100,23 +104,25 @@ Deno.test("selectQueue: only + limit; unknown --only address → ConfigError", (
 			"c@x.com",
 		],
 	);
-	assertEquals(selectQueue(plan, { only: ["c@x.com"], limit: 0 }), []);
-	assertThrows(
+	assert.deepStrictEqual(selectQueue(plan, { only: ["c@x.com"], limit: 0 }), []);
+	assert.throws(
 		() => selectQueue(plan, { only: ["nobody@x.com"] }),
-		ConfigError,
-		"nobody@x.com",
+		(e: unknown) => e instanceof ConfigError && e.message.includes("nobody@x.com"),
 	);
-	assertThrows(() => selectQueue(plan, { limit: -1 }), ConfigError, "--limit");
+	assert.throws(
+		() => selectQueue(plan, { limit: -1 }),
+		(e: unknown) => e instanceof ConfigError && e.message.includes("--limit"),
+	);
 });
 
-Deno.test("selectQueue: --only for an already-sent recipient yields nothing (idempotent)", () => {
+test("selectQueue: --only for an already-sent recipient yields nothing (idempotent)", () => {
 	const { plan } = fixture(undefined, [
 		{ ts: "t", email: "a@x.com", status: "sent", attempt: 1, id: "<1>" },
 	]);
-	assertEquals(selectQueue(plan, { only: ["a@x.com"] }), []);
+	assert.deepStrictEqual(selectQueue(plan, { only: ["a@x.com"] }), []);
 });
 
-Deno.test("runPlan: happy path — ledger order, events, delays between (not after) sends", async () => {
+test("runPlan: happy path — ledger order, events, delays between (not after) sends", async () => {
 	const { campaign, plan } = fixture();
 	const h = harness();
 	const transport = createMockTransport();
@@ -127,19 +133,22 @@ Deno.test("runPlan: happy path — ledger order, events, delays between (not aft
 		...h.opts,
 	});
 
-	assertEquals(summary, {
+	assert.deepStrictEqual(summary, {
 		sent: 3,
 		errors: 0,
 		total: 3,
 		aborted: false,
 		dryRun: false,
 	});
-	assertEquals(transport.sentEmails.map((m) => [m.to, m.subject, m.text, m.from]), [
-		["a@x.com", "Hi A", "Dear A", "Me <me@x.com>"],
-		["b@x.com", "Hi B", "Dear B", "Me <me@x.com>"],
-		["c@x.com", "Hi C", "Dear C", "Me <me@x.com>"],
-	]);
-	assertEquals(h.ledger.map((e) => [e.email, e.status, e.attempt]), [
+	assert.deepStrictEqual(
+		transport.sentEmails.map((m) => [m.to, m.subject, m.text, m.from]),
+		[
+			["a@x.com", "Hi A", "Dear A", "Me <me@x.com>"],
+			["b@x.com", "Hi B", "Dear B", "Me <me@x.com>"],
+			["c@x.com", "Hi C", "Dear C", "Me <me@x.com>"],
+		],
+	);
+	assert.deepStrictEqual(h.ledger.map((e) => [e.email, e.status, e.attempt]), [
 		["a@x.com", "sending", 1],
 		["a@x.com", "sent", 1],
 		["b@x.com", "sending", 1],
@@ -147,11 +156,11 @@ Deno.test("runPlan: happy path — ledger order, events, delays between (not aft
 		["c@x.com", "sending", 1],
 		["c@x.com", "sent", 1],
 	]);
-	assertEquals(h.ledger[1].subject, "Hi A");
-	assertEquals(h.ledger[1].id, "mock-1");
-	assertEquals(h.ledger[0].ts < h.ledger[1].ts, true);
-	assertEquals(h.sleeps, [1000, 1000]);
-	assertEquals(h.events.map((e) => e.type), [
+	assert.deepStrictEqual(h.ledger[1].subject, "Hi A");
+	assert.deepStrictEqual(h.ledger[1].id, "mock-1");
+	assert.deepStrictEqual(h.ledger[0].ts < h.ledger[1].ts, true);
+	assert.deepStrictEqual(h.sleeps, [1000, 1000]);
+	assert.deepStrictEqual(h.events.map((e) => e.type), [
 		"verifying",
 		"start",
 		"sending",
@@ -164,10 +173,10 @@ Deno.test("runPlan: happy path — ledger order, events, delays between (not aft
 		"sent",
 		"done",
 	]);
-	assertEquals(transport.verifyCount, 1);
+	assert.deepStrictEqual(transport.verifyCount, 1);
 });
 
-Deno.test("runPlan: html / replyTo / bcc are forwarded when present", async () => {
+test("runPlan: html / replyTo / bcc are forwarded when present", async () => {
 	const c = campaign("EMAIL,NAME\na@x.com,A\n");
 	c.templates.html = "<p>${NAME}</p>";
 	const plan = planCampaign(c, buildLedgerState([]), 2);
@@ -184,11 +193,15 @@ Deno.test("runPlan: html / replyTo / bcc are forwarded when present", async () =
 		...h.opts,
 	});
 	const m = transport.getLastEmail()!;
-	assertEquals([m.html, m.replyTo, m.bcc], ["<p>A</p>", "r@x.com", "me@x.com"]);
-	assertEquals(m.providerOptions, undefined); // only an explicit false turns it off
+	assert.deepStrictEqual([m.html, m.replyTo, m.bcc], [
+		"<p>A</p>",
+		"r@x.com",
+		"me@x.com",
+	]);
+	assert.deepStrictEqual(m.providerOptions, undefined); // only an explicit false turns it off
 });
 
-Deno.test("runPlan: preventThreading → fresh References + X-Entity-Ref-ID on every send", async () => {
+test("runPlan: preventThreading → fresh References + X-Entity-Ref-ID on every send", async () => {
 	type ThreadOptions = { references: string; headers: Record<string, string> };
 	const { campaign, plan } = fixture();
 	const transport = createMockTransport();
@@ -198,13 +211,16 @@ Deno.test("runPlan: preventThreading → fresh References + X-Entity-Ref-ID on e
 		...harness().opts,
 	});
 	const sent = transport.sentEmails.map((m) => m.providerOptions as ThreadOptions);
-	assertEquals(sent.length, 3);
+	assert.deepStrictEqual(sent.length, 3);
 	for (const po of sent) {
 		const id = po.headers["X-Entity-Ref-ID"];
-		assertMatch(id, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
-		assertEquals(po.references, `<${id}@x.com>`); // domain of "Me <me@x.com>"
+		assert.match(
+			id,
+			/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+		);
+		assert.deepStrictEqual(po.references, `<${id}@x.com>`); // domain of "Me <me@x.com>"
 	}
-	assertEquals(new Set(sent.map((po) => po.references)).size, 3);
+	assert.deepStrictEqual(new Set(sent.map((po) => po.references)).size, 3);
 
 	// A bare sender address works too.
 	const bare = createMockTransport();
@@ -215,7 +231,10 @@ Deno.test("runPlan: preventThreading → fresh References + X-Entity-Ref-ID on e
 		...harness().opts,
 	});
 	const po = bare.getLastEmail()!.providerOptions as ThreadOptions;
-	assertEquals(po.references, `<${po.headers["X-Entity-Ref-ID"]}@mail.example.org>`);
+	assert.deepStrictEqual(
+		po.references,
+		`<${po.headers["X-Entity-Ref-ID"]}@mail.example.org>`,
+	);
 
 	// Omitted is on — the default.
 	const omitted = createMockTransport();
@@ -225,10 +244,10 @@ Deno.test("runPlan: preventThreading → fresh References + X-Entity-Ref-ID on e
 		settings: SETTINGS,
 		...harness().opts,
 	});
-	assertEquals(typeof omitted.getLastEmail()!.providerOptions, "object");
+	assert.deepStrictEqual(typeof omitted.getLastEmail()!.providerOptions, "object");
 });
 
-Deno.test("runPlan: a failing send is logged as error and the run continues", async () => {
+test("runPlan: a failing send is logged as error and the run continues", async () => {
 	const { campaign, plan } = fixture();
 	const h = harness();
 	let calls = 0;
@@ -246,20 +265,20 @@ Deno.test("runPlan: a failing send is logged as error and the run continues", as
 		...h.opts,
 	});
 
-	assertEquals(summary.sent, 2);
-	assertEquals(summary.errors, 1);
+	assert.deepStrictEqual(summary.sent, 2);
+	assert.deepStrictEqual(summary.errors, 1);
 	const errorEntry = h.ledger.find((e) => e.status === "error")!;
-	assertEquals(errorEntry.email, "b@x.com");
-	assertEquals(errorEntry.error, "451 try later");
+	assert.deepStrictEqual(errorEntry.email, "b@x.com");
+	assert.deepStrictEqual(errorEntry.error, "451 try later");
 	const errorEvent = h.events.find((e) => e.type === "error")!;
-	assertEquals(errorEvent.type === "error" && errorEvent.gaveUp, false); // attempt 1 of 2
+	assert.deepStrictEqual(errorEvent.type === "error" && errorEvent.gaveUp, false); // attempt 1 of 2
 });
 
-Deno.test("runPlan: retry attempt numbering and gaveUp flag from the ledger", async () => {
+test("runPlan: retry attempt numbering and gaveUp flag from the ledger", async () => {
 	const { campaign, plan } = fixture("EMAIL,NAME\na@x.com,A\n", [
 		{ ts: "t", email: "a@x.com", status: "error", attempt: 1, error: "e1" },
 	]);
-	assertEquals(plan.items[0].status, "retry");
+	assert.deepStrictEqual(plan.items[0].status, "retry");
 	const h = harness();
 	const transport = createMockTransport({ failOnSend: true, errorMessage: "again" });
 	const summary = await runPlan(plan, campaign.templates, {
@@ -268,13 +287,13 @@ Deno.test("runPlan: retry attempt numbering and gaveUp flag from the ledger", as
 		verify: false,
 		...h.opts,
 	});
-	assertEquals(summary.errors, 1);
-	assertEquals(h.ledger.map((e) => e.attempt), [2, 2]);
+	assert.deepStrictEqual(summary.errors, 1);
+	assert.deepStrictEqual(h.ledger.map((e) => e.attempt), [2, 2]);
 	const ev = h.events.find((e) => e.type === "error")!;
-	assertEquals(ev.type === "error" && ev.gaveUp, true); // attempt 2 of max 2
+	assert.deepStrictEqual(ev.type === "error" && ev.gaveUp, true); // attempt 2 of max 2
 });
 
-Deno.test("runPlan: dry run — mock send, no ledger, no sleep, no verify", async () => {
+test("runPlan: dry run — mock send, no ledger, no sleep, no verify", async () => {
 	const { campaign, plan } = fixture();
 	const h = harness();
 	const transport = createMockTransport();
@@ -284,39 +303,35 @@ Deno.test("runPlan: dry run — mock send, no ledger, no sleep, no verify", asyn
 		dryRun: true,
 		...h.opts,
 	});
-	assertEquals(summary.dryRun, true);
-	assertEquals(summary.sent, 3);
-	assertEquals(h.ledger, []);
-	assertEquals(h.sleeps, []);
-	assertEquals(transport.verifyCount, 0);
-	assertEquals(
+	assert.deepStrictEqual(summary.dryRun, true);
+	assert.deepStrictEqual(summary.sent, 3);
+	assert.deepStrictEqual(h.ledger, []);
+	assert.deepStrictEqual(h.sleeps, []);
+	assert.deepStrictEqual(transport.verifyCount, 0);
+	assert.deepStrictEqual(
 		h.events.some((e) => e.type === "waiting" || e.type === "verifying"),
 		false,
 	);
 });
 
-Deno.test("runPlan: verify failure aborts before any ledger write", async () => {
+test("runPlan: verify failure aborts before any ledger write", async () => {
 	const { campaign, plan } = fixture();
 	const h = harness();
 	const transport = createMockTransport({
 		failOnVerify: true,
 		errorMessage: "535 auth",
 	});
-	await assertRejects(
-		() =>
-			runPlan(plan, campaign.templates, {
-				transport,
-				settings: SETTINGS,
-				...h.opts,
-			}),
-		Error,
-		"535 auth",
-	);
-	assertEquals(h.ledger, []);
-	assertEquals(transport.sentEmails, []);
+	await assert.rejects(() =>
+		runPlan(plan, campaign.templates, {
+			transport,
+			settings: SETTINGS,
+			...h.opts,
+		}), (e: unknown) => e instanceof Error && e.message.includes("535 auth"));
+	assert.deepStrictEqual(h.ledger, []);
+	assert.deepStrictEqual(transport.sentEmails, []);
 });
 
-Deno.test("runPlan: verify is skipped when the queue is empty", async () => {
+test("runPlan: verify is skipped when the queue is empty", async () => {
 	const { campaign, plan } = fixture("EMAIL,NAME\n");
 	const h = harness();
 	const transport = createMockTransport({ failOnVerify: true });
@@ -325,29 +340,25 @@ Deno.test("runPlan: verify is skipped when the queue is empty", async () => {
 		settings: SETTINGS,
 		...h.opts,
 	});
-	assertEquals(summary.total, 0);
-	assertEquals(h.events.map((e) => e.type), ["start", "done"]);
+	assert.deepStrictEqual(summary.total, 0);
+	assert.deepStrictEqual(h.events.map((e) => e.type), ["start", "done"]);
 });
 
-Deno.test("runPlan: missing sender → ConfigError before verify / ledger", async () => {
+test("runPlan: missing sender → ConfigError before verify / ledger", async () => {
 	const { campaign, plan } = fixture();
 	const h = harness();
 	const transport = createMockTransport();
-	await assertRejects(
-		() =>
-			runPlan(plan, campaign.templates, {
-				transport,
-				settings: { delayMs: 0, maxAttempts: 1 },
-				...h.opts,
-			}),
-		ConfigError,
-		"SMTP_FROM",
-	);
-	assertEquals(h.ledger, []);
-	assertEquals(transport.verifyCount, 0);
+	await assert.rejects(() =>
+		runPlan(plan, campaign.templates, {
+			transport,
+			settings: { delayMs: 0, maxAttempts: 1 },
+			...h.opts,
+		}), (e: unknown) => e instanceof ConfigError && e.message.includes("SMTP_FROM"));
+	assert.deepStrictEqual(h.ledger, []);
+	assert.deepStrictEqual(transport.verifyCount, 0);
 });
 
-Deno.test("runPlan: a render error anywhere in the queue aborts before the 1st send", async () => {
+test("runPlan: a render error anywhere in the queue aborts before the 1st send", async () => {
 	// Bypass planCampaign (which would already flag the blank X) to exercise the
 	// run loop's own fail-fast: every queued message is rendered up front.
 	const c = campaign("EMAIL,NAME,X\na@x.com,A,1\nb@x.com,B,\n");
@@ -372,16 +383,17 @@ Deno.test("runPlan: a render error anywhere in the queue aborts before the 1st s
 	};
 	const h = harness();
 	const transport = createMockTransport();
-	await assertRejects(
+	await assert.rejects(
 		() => runPlan(plan, c.templates, { transport, settings: SETTINGS, ...h.opts }),
-		ConfigError,
-		"row 2 (b@x.com): X is required",
+		(e: unknown) =>
+			e instanceof ConfigError &&
+			e.message.includes("row 2 (b@x.com): X is required"),
 	);
-	assertEquals(transport.sentEmails, []);
-	assertEquals(h.ledger, []);
+	assert.deepStrictEqual(transport.sentEmails, []);
+	assert.deepStrictEqual(h.ledger, []);
 });
 
-Deno.test("runPlan: limit and only narrow the queue", async () => {
+test("runPlan: limit and only narrow the queue", async () => {
 	const { campaign, plan } = fixture();
 	const h = harness();
 	const transport = createMockTransport();
@@ -392,11 +404,11 @@ Deno.test("runPlan: limit and only narrow the queue", async () => {
 		limit: 1,
 		...h.opts,
 	});
-	assertEquals(summary.total, 1);
-	assertEquals(transport.sentEmails.map((m) => m.to), ["a@x.com"]);
+	assert.deepStrictEqual(summary.total, 1);
+	assert.deepStrictEqual(transport.sentEmails.map((m) => m.to), ["a@x.com"]);
 });
 
-Deno.test("runPlan: abort signal — finishes the in-flight send, skips the delay, stops", async () => {
+test("runPlan: abort signal — finishes the in-flight send, skips the delay, stops", async () => {
 	const { campaign, plan } = fixture();
 	const h = harness();
 	const ac = new AbortController();
@@ -413,10 +425,16 @@ Deno.test("runPlan: abort signal — finishes the in-flight send, skips the dela
 		signal: ac.signal,
 		...h.opts,
 	});
-	assertEquals(summary, { sent: 1, errors: 0, total: 3, aborted: true, dryRun: false });
-	assertEquals(h.ledger.map((e) => e.status), ["sending", "sent"]);
-	assertEquals(h.sleeps, []);
-	assertEquals(h.events.map((e) => e.type), [
+	assert.deepStrictEqual(summary, {
+		sent: 1,
+		errors: 0,
+		total: 3,
+		aborted: true,
+		dryRun: false,
+	});
+	assert.deepStrictEqual(h.ledger.map((e) => e.status), ["sending", "sent"]);
+	assert.deepStrictEqual(h.sleeps, []);
+	assert.deepStrictEqual(h.events.map((e) => e.type), [
 		"verifying",
 		"start",
 		"sending",
@@ -426,27 +444,23 @@ Deno.test("runPlan: abort signal — finishes the in-flight send, skips the dela
 	]);
 });
 
-Deno.test("runPlan: appendLedger failure after send leaves a dangling 'sending' (surfaces as unknown)", async () => {
+test("runPlan: appendLedger failure after send leaves a dangling 'sending' (surfaces as unknown)", async () => {
 	const { campaign, plan } = fixture("EMAIL,NAME\na@x.com,A\n");
 	const written: LedgerEntry[] = [];
 	const transport = createMockTransport();
-	await assertRejects(
-		() =>
-			runPlan(plan, campaign.templates, {
-				transport,
-				settings: SETTINGS,
-				appendLedger: (e) => {
-					if (e.status === "sent") {
-						return Promise.reject(new Error("disk full"));
-					}
-					written.push(e);
-					return Promise.resolve();
-				},
-			}),
-		Error,
-		"disk full",
-	);
-	assertEquals(transport.sentEmails.length, 1);
+	await assert.rejects(() =>
+		runPlan(plan, campaign.templates, {
+			transport,
+			settings: SETTINGS,
+			appendLedger: (e) => {
+				if (e.status === "sent") {
+					return Promise.reject(new Error("disk full"));
+				}
+				written.push(e);
+				return Promise.resolve();
+			},
+		}), (e: unknown) => e instanceof Error && e.message.includes("disk full"));
+	assert.deepStrictEqual(transport.sentEmails.length, 1);
 	const replan = planCampaign(campaign, buildLedgerState(written), 2);
-	assertEquals(replan.items[0].status, "unknown");
+	assert.deepStrictEqual(replan.items[0].status, "unknown");
 });

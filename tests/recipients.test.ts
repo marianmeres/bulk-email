@@ -1,14 +1,18 @@
-import { assertEquals, assertThrows } from "@std/assert";
+import assert from "node:assert/strict";
+import { test } from "node:test";
 import { isPlausibleEmail, normalizeEmail, parseRecipients } from "../src/recipients.ts";
 import { ConfigError } from "../src/types.ts";
 
-Deno.test("normalizeEmail: trims and lower-cases", () => {
-	assertEquals(normalizeEmail("  Foo.Bar@Example.COM "), "foo.bar@example.com");
+test("normalizeEmail: trims and lower-cases", () => {
+	assert.deepStrictEqual(
+		normalizeEmail("  Foo.Bar@Example.COM "),
+		"foo.bar@example.com",
+	);
 });
 
-Deno.test("isPlausibleEmail: loose but not silly", () => {
+test("isPlausibleEmail: loose but not silly", () => {
 	for (const ok of ["a@b.co", "first.last+tag@sub.example.org", "ÁČ@example.org"]) {
-		assertEquals(isPlausibleEmail(ok), true, ok);
+		assert.deepStrictEqual(isPlausibleEmail(ok), true, ok);
 	}
 	for (
 		const bad of [
@@ -24,42 +28,46 @@ Deno.test("isPlausibleEmail: loose but not silly", () => {
 			"a@b.",
 		]
 	) {
-		assertEquals(isPlausibleEmail(bad), false, bad);
+		assert.deepStrictEqual(isPlausibleEmail(bad), false, bad);
 	}
 });
 
-Deno.test("parseRecipients: header → context, EMAIL case-insensitive, values trimmed", () => {
+test("parseRecipients: header → context, EMAIL case-insensitive, values trimmed", () => {
 	const r = parseRecipients("email, NAME ,City\n A@B.com , Müller , Zürich\n");
-	assertEquals(r.columns, ["email", "NAME", "City"]);
-	assertEquals(r.recipients.length, 1);
-	assertEquals(r.recipients[0], {
+	assert.deepStrictEqual(r.columns, ["email", "NAME", "City"]);
+	assert.deepStrictEqual(r.recipients.length, 1);
+	assert.deepStrictEqual(r.recipients[0], {
 		email: "a@b.com",
 		address: "A@B.com",
 		row: 1,
 		context: { email: "A@B.com", NAME: "Müller", City: "Zürich" },
 	});
-	assertEquals(r.skipped, []);
+	assert.deepStrictEqual(r.skipped, []);
 });
 
-Deno.test("parseRecipients: BOM, CRLF, quoted fields with commas/newlines", () => {
+test("parseRecipients: BOM, CRLF, quoted fields with commas/newlines", () => {
 	const r = parseRecipients(
 		'﻿EMAIL,NOTE\r\na@b.com,"hello, ""world""\r\nsecond line"\r\n',
 	);
-	assertEquals(r.recipients[0].context.NOTE, 'hello, "world"\r\nsecond line');
+	assert.deepStrictEqual(r.recipients[0].context.NOTE, 'hello, "world"\r\nsecond line');
 });
 
-Deno.test("parseRecipients: duplicates (case-insensitive) → first wins, later skipped", () => {
+test("parseRecipients: duplicates (case-insensitive) → first wins, later skipped", () => {
 	const r = parseRecipients("EMAIL,NAME\na@b.com,One\nA@B.COM,Two\nc@d.com,Three\n");
-	assertEquals(r.recipients.map((x) => x.context.NAME), ["One", "Three"]);
-	assertEquals(r.skipped, [{ row: 2, reason: "duplicate", email: "A@B.COM" }]);
+	assert.deepStrictEqual(r.recipients.map((x) => x.context.NAME), ["One", "Three"]);
+	assert.deepStrictEqual(r.skipped, [{
+		row: 2,
+		reason: "duplicate",
+		email: "A@B.COM",
+	}]);
 });
 
-Deno.test("parseRecipients: invalid addresses and blank rows are skipped and reported", () => {
+test("parseRecipients: invalid addresses and blank rows are skipped and reported", () => {
 	const r = parseRecipients(
 		"EMAIL,NAME\n,NoMail\nnot-an-email,Bad\n,\n\n\nok@x.com,Fine\n",
 	);
-	assertEquals(r.recipients.map((x) => x.email), ["ok@x.com"]);
-	assertEquals(r.skipped, [
+	assert.deepStrictEqual(r.recipients.map((x) => x.email), ["ok@x.com"]);
+	assert.deepStrictEqual(r.skipped, [
 		{ row: 1, reason: "invalid-email", email: "" },
 		{ row: 2, reason: "invalid-email", email: "not-an-email" },
 		{ row: 3, reason: "empty-row" },
@@ -68,34 +76,43 @@ Deno.test("parseRecipients: invalid addresses and blank rows are skipped and rep
 	]);
 });
 
-Deno.test("parseRecipients: ragged rows — missing cells become empty strings", () => {
+test("parseRecipients: ragged rows — missing cells become empty strings", () => {
 	const r = parseRecipients("EMAIL,NAME,CITY\na@b.com,Only\n");
-	assertEquals(r.recipients[0].context, { EMAIL: "a@b.com", NAME: "Only", CITY: "" });
+	assert.deepStrictEqual(r.recipients[0].context, {
+		EMAIL: "a@b.com",
+		NAME: "Only",
+		CITY: "",
+	});
 });
 
-Deno.test("parseRecipients: no EMAIL column → ConfigError", () => {
-	assertThrows(
+test("parseRecipients: no EMAIL column → ConfigError", () => {
+	assert.throws(
 		() => parseRecipients("MAIL,NAME\na@b.com,x\n"),
-		ConfigError,
-		"no EMAIL column",
+		(e: unknown) => e instanceof ConfigError && e.message.includes("no EMAIL column"),
 	);
 });
 
-Deno.test("parseRecipients: empty file → ConfigError", () => {
-	assertThrows(() => parseRecipients(""), ConfigError, "empty");
-	assertThrows(() => parseRecipients("\n\n"), ConfigError, "empty");
+test("parseRecipients: empty file → ConfigError", () => {
+	assert.throws(
+		() => parseRecipients(""),
+		(e: unknown) => e instanceof ConfigError && e.message.includes("empty"),
+	);
+	assert.throws(
+		() => parseRecipients("\n\n"),
+		(e: unknown) => e instanceof ConfigError && e.message.includes("empty"),
+	);
 });
 
-Deno.test("parseRecipients: duplicate header → ConfigError", () => {
-	assertThrows(
+test("parseRecipients: duplicate header → ConfigError", () => {
+	assert.throws(
 		() => parseRecipients("EMAIL,NAME,NAME\n"),
-		ConfigError,
-		"duplicate column",
+		(e: unknown) =>
+			e instanceof ConfigError && e.message.includes("duplicate column"),
 	);
 });
 
-Deno.test("parseRecipients: header only → zero recipients, no error", () => {
+test("parseRecipients: header only → zero recipients, no error", () => {
 	const r = parseRecipients("EMAIL,NAME\n");
-	assertEquals(r.recipients, []);
-	assertEquals(r.columns, ["EMAIL", "NAME"]);
+	assert.deepStrictEqual(r.recipients, []);
+	assert.deepStrictEqual(r.columns, ["EMAIL", "NAME"]);
 });

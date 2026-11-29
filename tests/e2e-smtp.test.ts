@@ -3,23 +3,16 @@
  * `@marianmeres/send-email`, a fake local SMTP server. No network beyond
  * localhost, no credentials.
  */
-import {
-	assertEquals,
-	assertMatch,
-	assertNotEquals,
-	assertStringIncludes,
-} from "@std/assert";
+import assert from "node:assert/strict";
+import { test } from "node:test";
 import { runCli } from "../src/cli.ts";
 import { startFakeSmtp } from "./_fake-smtp.ts";
 import { makeCampaignDir, readLedgerFile } from "./_fixture.ts";
 
-Deno.test({
-	name:
-		"e2e: send through a real SMTP transport, ledger written, re-run idempotent, failure retried",
-	sanitizeOps: false,
-	sanitizeResources: false,
-	fn: async () => {
-		const smtp = startFakeSmtp();
+test(
+	"e2e: send through a real SMTP transport, ledger written, re-run idempotent, failure retried",
+	async () => {
+		const smtp = await startFakeSmtp();
 		const { dir, cleanup } = await makeCampaignDir({
 			env: [
 				"SMTP_HOST=127.0.0.1",
@@ -54,43 +47,57 @@ Deno.test({
 				}
 				return false;
 			};
-			assertEquals(await runCli(["send", dir, "-y"], io), 1, err.join("\n"));
+			assert.deepStrictEqual(
+				await runCli(["send", dir, "-y"], io),
+				1,
+				err.join("\n"),
+			);
 
-			assertEquals(smtp.messages.length, 1);
+			assert.deepStrictEqual(smtp.messages.length, 1);
 			const m = smtp.messages[0];
-			assertEquals(m.from, "<bulk@test.local>");
-			assertEquals(m.to, ["<alice@test.local>", "<copy@test.local>"]);
-			assertStringIncludes(m.data, "Subject: Hello Alice");
-			assertStringIncludes(m.data, "Reply-To: reply@test.local");
-			assertStringIncludes(m.data, "Dear Alice,");
-			assertStringIncludes(m.data, "<p>Hi <b>Alice</b></p>");
-			assertEquals(m.data.includes("Bcc:"), false); // BCC must not leak into headers
+			assert.deepStrictEqual(m.from, "<bulk@test.local>");
+			assert.deepStrictEqual(m.to, ["<alice@test.local>", "<copy@test.local>"]);
+			assert.ok(m.data.includes("Subject: Hello Alice"));
+			assert.ok(m.data.includes("Reply-To: reply@test.local"));
+			assert.ok(m.data.includes("Dear Alice,"));
+			assert.ok(m.data.includes("<p>Hi <b>Alice</b></p>"));
+			assert.deepStrictEqual(m.data.includes("Bcc:"), false); // BCC must not leak into headers
 			// PREVENT_THREADING=false: no threading headers.
-			assertEquals(/^(References|X-Entity-Ref-ID):/im.test(m.data), false);
+			assert.deepStrictEqual(
+				/^(References|X-Entity-Ref-ID):/im.test(m.data),
+				false,
+			);
 
 			let ledger = (await readLedgerFile(dir)).trim().split("\n").map((l) =>
 				JSON.parse(l)
 			);
-			assertEquals(ledger.map((e) => [e.email, e.status, e.attempt]), [
+			assert.deepStrictEqual(ledger.map((e) => [e.email, e.status, e.attempt]), [
 				["alice@test.local", "sending", 1],
 				["alice@test.local", "sent", 1],
 				["bob@test.local", "sending", 1],
 				["bob@test.local", "error", 1],
 			]);
-			assertStringIncludes(ledger[3].error, "451");
-			assertEquals(typeof ledger[1].id, "string");
+			assert.ok(ledger[3].error.includes("451"));
+			assert.deepStrictEqual(typeof ledger[1].id, "string");
 
 			// Second run: only bob is retried, alice untouched.
 			out.length = 0;
-			assertEquals(await runCli(["send", dir, "-y"], io), 0, err.join("\n"));
-			assertStringIncludes(out.join("\n"), "1 sent, 1 retry");
-			assertEquals(smtp.messages.length, 2);
-			assertEquals(smtp.messages[1].to, ["<bob@test.local>", "<copy@test.local>"]);
+			assert.deepStrictEqual(
+				await runCli(["send", dir, "-y"], io),
+				0,
+				err.join("\n"),
+			);
+			assert.ok(out.join("\n").includes("1 sent, 1 retry"));
+			assert.deepStrictEqual(smtp.messages.length, 2);
+			assert.deepStrictEqual(smtp.messages[1].to, [
+				"<bob@test.local>",
+				"<copy@test.local>",
+			]);
 			ledger = (await readLedgerFile(dir)).trim().split("\n").map((l) =>
 				JSON.parse(l)
 			);
-			assertEquals(ledger.length, 6);
-			assertEquals(ledger[5], {
+			assert.deepStrictEqual(ledger.length, 6);
+			assert.deepStrictEqual(ledger[5], {
 				...ledger[5],
 				email: "bob@test.local",
 				status: "sent",
@@ -100,64 +107,59 @@ Deno.test({
 
 			// Third run: nothing to do, no connection made.
 			out.length = 0;
-			assertEquals(await runCli(["send", dir, "-y"], io), 0);
-			assertEquals(out.at(-1), "Nothing to send.");
-			assertEquals(smtp.messages.length, 2);
+			assert.deepStrictEqual(await runCli(["send", dir, "-y"], io), 0);
+			assert.deepStrictEqual(out.at(-1), "Nothing to send.");
+			assert.deepStrictEqual(smtp.messages.length, 2);
 
 			// verify works against the real server too.
 			out.length = 0;
-			assertEquals(await runCli(["verify", dir], io), 0);
-			assertStringIncludes(out[0], "connection + auth OK");
+			assert.deepStrictEqual(await runCli(["verify", dir], io), 0);
+			assert.ok(out[0].includes("connection + auth OK"));
 		} finally {
 			await cleanup();
 			await smtp.close();
 		}
 	},
-});
+);
 
-Deno.test({
-	name: "e2e: PREVENT_THREADING puts a fresh References + X-Entity-Ref-ID on the wire",
-	sanitizeOps: false,
-	sanitizeResources: false,
-	fn: async () => {
-		const smtp = startFakeSmtp();
-		const { dir, cleanup } = await makeCampaignDir({
-			env: [
-				"SMTP_HOST=127.0.0.1",
-				`SMTP_PORT=${smtp.port}`,
-				"SMTP_SECURE=false",
-				"SMTP_FROM=Bulk Test <bulk@test.local>",
-				"DELAY_MS=0",
-				"PREVENT_THREADING=true",
-				"",
-			].join("\n"),
-			subject: "The same subject for everyone",
-			recipients: "EMAIL,NAME\nalice@test.local,Alice\nbob@test.local,Bob\n",
+test("e2e: PREVENT_THREADING puts a fresh References + X-Entity-Ref-ID on the wire", async () => {
+	const smtp = await startFakeSmtp();
+	const { dir, cleanup } = await makeCampaignDir({
+		env: [
+			"SMTP_HOST=127.0.0.1",
+			`SMTP_PORT=${smtp.port}`,
+			"SMTP_SECURE=false",
+			"SMTP_FROM=Bulk Test <bulk@test.local>",
+			"DELAY_MS=0",
+			"PREVENT_THREADING=true",
+			"",
+		].join("\n"),
+		subject: "The same subject for everyone",
+		recipients: "EMAIL,NAME\nalice@test.local,Alice\nbob@test.local,Bob\n",
+	});
+	const err: string[] = [];
+	const io = {
+		out: () => {},
+		err: (l: string) => void err.push(l),
+		env: () => undefined,
+		onInterrupt: () => () => {},
+	};
+	try {
+		assert.deepStrictEqual(await runCli(["send", dir, "-y"], io), 0, err.join("\n"));
+		assert.deepStrictEqual(smtp.messages.length, 2);
+		const ids = smtp.messages.map((m) => {
+			// Header names are case-insensitive; nodemailer may normalize their case.
+			const id = /^X-Entity-Ref-ID: ([0-9a-f-]{36})$/im.exec(m.data)?.[1];
+			assert.deepStrictEqual(typeof id, "string", m.data);
+			assert.match(
+				m.data,
+				new RegExp(`^References: <${id}@test\\.local>$`, "im"),
+			);
+			return id;
 		});
-		const err: string[] = [];
-		const io = {
-			out: () => {},
-			err: (l: string) => void err.push(l),
-			env: () => undefined,
-			onInterrupt: () => () => {},
-		};
-		try {
-			assertEquals(await runCli(["send", dir, "-y"], io), 0, err.join("\n"));
-			assertEquals(smtp.messages.length, 2);
-			const ids = smtp.messages.map((m) => {
-				// Header names are case-insensitive; nodemailer may normalize their case.
-				const id = /^X-Entity-Ref-ID: ([0-9a-f-]{36})$/im.exec(m.data)?.[1];
-				assertEquals(typeof id, "string", m.data);
-				assertMatch(
-					m.data,
-					new RegExp(`^References: <${id}@test\\.local>$`, "im"),
-				);
-				return id;
-			});
-			assertNotEquals(ids[0], ids[1]);
-		} finally {
-			await cleanup();
-			await smtp.close();
-		}
-	},
+		assert.notDeepStrictEqual(ids[0], ids[1]);
+	} finally {
+		await cleanup();
+		await smtp.close();
+	}
 });

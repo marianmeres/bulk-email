@@ -1,19 +1,20 @@
-import { assertEquals, assertThrows } from "@std/assert";
+import assert from "node:assert/strict";
+import { test } from "node:test";
 import { resolveCampaignSettings } from "../src/settings.ts";
 import { ConfigError } from "../src/types.ts";
 
 const envFrom = (rec: Record<string, string>) => (k: string) => rec[k];
 
-Deno.test("resolveCampaignSettings: defaults", () => {
-	assertEquals(resolveCampaignSettings(envFrom({})), {
+test("resolveCampaignSettings: defaults", () => {
+	assert.deepStrictEqual(resolveCampaignSettings(envFrom({})), {
 		delayMs: 10_000,
 		maxAttempts: 3,
 		preventThreading: true,
 	});
 });
 
-Deno.test("resolveCampaignSettings: env values, blanks treated as unset", () => {
-	assertEquals(
+test("resolveCampaignSettings: env values, blanks treated as unset", () => {
+	assert.deepStrictEqual(
 		resolveCampaignSettings(envFrom({
 			SMTP_FROM: " Me <me@x.com> ",
 			SMTP_REPLY_TO: "",
@@ -31,8 +32,8 @@ Deno.test("resolveCampaignSettings: env values, blanks treated as unset", () => 
 	);
 });
 
-Deno.test("resolveCampaignSettings: overrides win over env; strings parsed", () => {
-	assertEquals(
+test("resolveCampaignSettings: overrides win over env; strings parsed", () => {
+	assert.deepStrictEqual(
 		resolveCampaignSettings(
 			envFrom({ DELAY_MS: "1000", MAX_ATTEMPTS: "2", SMTP_FROM: "a@x.com" }),
 			{
@@ -45,57 +46,52 @@ Deno.test("resolveCampaignSettings: overrides win over env; strings parsed", () 
 	);
 });
 
-Deno.test("resolveCampaignSettings: malformed → ConfigError", () => {
-	assertThrows(
+test("resolveCampaignSettings: malformed → ConfigError", () => {
+	assert.throws(
 		() => resolveCampaignSettings(envFrom({ DELAY_MS: "1e3" })),
-		ConfigError,
-		"DELAY_MS",
+		(e: unknown) => e instanceof ConfigError && e.message.includes("DELAY_MS"),
 	);
-	assertThrows(
+	assert.throws(
 		() => resolveCampaignSettings(envFrom({ DELAY_MS: "-1" })),
-		ConfigError,
-		"DELAY_MS",
+		(e: unknown) => e instanceof ConfigError && e.message.includes("DELAY_MS"),
 	);
-	assertThrows(
+	assert.throws(
 		() => resolveCampaignSettings(envFrom({ MAX_ATTEMPTS: "0" })),
-		ConfigError,
-		"MAX_ATTEMPTS",
+		(e: unknown) => e instanceof ConfigError && e.message.includes("MAX_ATTEMPTS"),
 	);
-	assertThrows(
+	assert.throws(
 		() => resolveCampaignSettings(envFrom({}), { maxAttempts: 0 }),
-		ConfigError,
-		"--max-attempts",
+		(e: unknown) => e instanceof ConfigError && e.message.includes("--max-attempts"),
 	);
-	assertThrows(
+	assert.throws(
 		() => resolveCampaignSettings(envFrom({}), { delayMs: 1.5 }),
-		ConfigError,
-		"--delay",
+		(e: unknown) => e instanceof ConfigError && e.message.includes("--delay"),
 	);
-	assertThrows(
+	assert.throws(
 		() => resolveCampaignSettings(envFrom({ PREVENT_THREADING: "maybe" })),
-		ConfigError,
-		"PREVENT_THREADING",
+		(e: unknown) =>
+			e instanceof ConfigError && e.message.includes("PREVENT_THREADING"),
 	);
 });
 
-Deno.test("resolveCampaignSettings: PREVENT_THREADING is boolean-ish, on by default", () => {
+test("resolveCampaignSettings: PREVENT_THREADING is boolean-ish, on by default", () => {
 	const resolve = (value: string, override?: boolean | string) =>
 		resolveCampaignSettings(
 			envFrom({ PREVENT_THREADING: value }),
 			override === undefined ? {} : { preventThreading: override },
 		);
 	for (const on of ["true", " TRUE ", "1", "yes", "on"]) {
-		assertEquals(resolve(on).preventThreading, true, on);
+		assert.deepStrictEqual(resolve(on).preventThreading, true, on);
 	}
 	for (const off of ["false", "0", "no", "off"]) {
-		assertEquals(resolve(off).preventThreading, false, off);
+		assert.deepStrictEqual(resolve(off).preventThreading, false, off);
 	}
 	// Blank/unset is not "off" — it falls through to the default, which is on.
 	for (const blank of ["", " "]) {
-		assertEquals(resolve(blank).preventThreading, true, blank);
+		assert.deepStrictEqual(resolve(blank).preventThreading, true, blank);
 	}
 	// Overrides win in both directions; a blank override falls through to env.
-	assertEquals(resolve("true", false).preventThreading, false);
-	assertEquals(resolve("false", "yes").preventThreading, true);
-	assertEquals(resolve("on", " ").preventThreading, true);
+	assert.deepStrictEqual(resolve("true", false).preventThreading, false);
+	assert.deepStrictEqual(resolve("false", "yes").preventThreading, true);
+	assert.deepStrictEqual(resolve("on", " ").preventThreading, true);
 });

@@ -1,4 +1,5 @@
-import { assertEquals, assertThrows } from "@std/assert";
+import assert from "node:assert/strict";
+import { test } from "node:test";
 import {
 	buildLedgerState,
 	loadLedgerState,
@@ -16,18 +17,18 @@ const e = (
 	...partial,
 });
 
-Deno.test("serializeLedgerEntry: stable key order, optional keys only when set", () => {
-	assertEquals(
+test("serializeLedgerEntry: stable key order, optional keys only when set", () => {
+	assert.deepStrictEqual(
 		serializeLedgerEntry(e({ email: "a@b.com", status: "sending" })),
 		'{"ts":"2026-09-09T10:00:00.000Z","email":"a@b.com","status":"sending","attempt":1}',
 	);
-	assertEquals(
+	assert.deepStrictEqual(
 		serializeLedgerEntry(
 			e({ email: "a@b.com", status: "sent", subject: "Hi", id: "<1>" }),
 		),
 		'{"ts":"2026-09-09T10:00:00.000Z","email":"a@b.com","status":"sent","attempt":1,"subject":"Hi","id":"<1>"}',
 	);
-	assertEquals(
+	assert.deepStrictEqual(
 		serializeLedgerEntry(
 			e({ email: "a@b.com", status: "error", attempt: 2, error: "boom" }),
 		),
@@ -35,7 +36,7 @@ Deno.test("serializeLedgerEntry: stable key order, optional keys only when set",
 	);
 });
 
-Deno.test("parseLedger: round-trips, skips blank lines, normalizes email", () => {
+test("parseLedger: round-trips, skips blank lines, normalizes email", () => {
 	const text = [
 		serializeLedgerEntry(e({ email: "A@B.com", status: "sending" })),
 		"",
@@ -46,15 +47,15 @@ Deno.test("parseLedger: round-trips, skips blank lines, normalizes email", () =>
 		"",
 	].join("\n");
 	const entries = parseLedger(text);
-	assertEquals(entries.length, 2);
-	assertEquals(entries[0].email, "a@b.com");
-	assertEquals(
+	assert.deepStrictEqual(entries.length, 2);
+	assert.deepStrictEqual(entries[0].email, "a@b.com");
+	assert.deepStrictEqual(
 		entries[1],
 		e({ email: "a@b.com", status: "sent", id: "<1>", subject: "S" }),
 	);
 });
 
-Deno.test("parseLedger: malformed lines → ConfigError with line number", () => {
+test("parseLedger: malformed lines → ConfigError with line number", () => {
 	const good = serializeLedgerEntry(e({ email: "a@b.com", status: "sent" }));
 	const cases: [string, string][] = [
 		[`${good}\nnot json`, "line 2: not valid JSON"],
@@ -75,19 +76,27 @@ Deno.test("parseLedger: malformed lines → ConfigError with line number", () =>
 		],
 	];
 	for (const [text, msg] of cases) {
-		assertThrows(() => parseLedger(text), ConfigError, msg);
+		assert.throws(
+			() => parseLedger(text),
+			(e: unknown) => e instanceof ConfigError && e.message.includes(msg),
+		);
 	}
 });
 
-Deno.test("parseLedgerLine: extra keys are ignored", () => {
+test("parseLedgerLine: extra keys are ignored", () => {
 	const entry = parseLedgerLine(
 		'{"ts":"x","email":"a@b.com","status":"sent","attempt":1,"note":"hi"}',
 		1,
 	);
-	assertEquals(entry, { ts: "x", email: "a@b.com", status: "sent", attempt: 1 });
+	assert.deepStrictEqual(entry, {
+		ts: "x",
+		email: "a@b.com",
+		status: "sent",
+		attempt: 1,
+	});
 });
 
-Deno.test("buildLedgerState: sent wins, errors accumulate, dangling sending detected", () => {
+test("buildLedgerState: sent wins, errors accumulate, dangling sending detected", () => {
 	const state = buildLedgerState([
 		e({ email: "ok@x.com", status: "sending" }),
 		e({ email: "ok@x.com", status: "sent", id: "<1>" }),
@@ -99,21 +108,21 @@ Deno.test("buildLedgerState: sent wins, errors accumulate, dangling sending dete
 		e({ email: "late@x.com", status: "error", error: "e" }),
 		e({ email: "late@x.com", status: "sent", attempt: 2, id: "<2>" }),
 	]);
-	assertEquals(state.records.get("ok@x.com")!.sent?.id, "<1>");
-	assertEquals(state.records.get("ok@x.com")!.dangling, undefined);
-	assertEquals(state.records.get("fail@x.com")!.errors.map((x) => x.error), [
+	assert.deepStrictEqual(state.records.get("ok@x.com")!.sent?.id, "<1>");
+	assert.deepStrictEqual(state.records.get("ok@x.com")!.dangling, undefined);
+	assert.deepStrictEqual(state.records.get("fail@x.com")!.errors.map((x) => x.error), [
 		"e1",
 		"e2",
 	]);
-	assertEquals(state.records.get("fail@x.com")!.sent, undefined);
-	assertEquals(state.records.get("fail@x.com")!.dangling, undefined);
-	assertEquals(state.records.get("dead@x.com")!.dangling?.status, "sending");
-	assertEquals(state.records.get("late@x.com")!.sent?.id, "<2>");
-	assertEquals(state.records.get("late@x.com")!.errors.length, 1);
+	assert.deepStrictEqual(state.records.get("fail@x.com")!.sent, undefined);
+	assert.deepStrictEqual(state.records.get("fail@x.com")!.dangling, undefined);
+	assert.deepStrictEqual(state.records.get("dead@x.com")!.dangling?.status, "sending");
+	assert.deepStrictEqual(state.records.get("late@x.com")!.sent?.id, "<2>");
+	assert.deepStrictEqual(state.records.get("late@x.com")!.errors.length, 1);
 });
 
-Deno.test("loadLedgerState: empty text → empty state", () => {
+test("loadLedgerState: empty text → empty state", () => {
 	const s = loadLedgerState("");
-	assertEquals(s.entries, []);
-	assertEquals(s.records.size, 0);
+	assert.deepStrictEqual(s.entries, []);
+	assert.deepStrictEqual(s.records.size, 0);
 });
