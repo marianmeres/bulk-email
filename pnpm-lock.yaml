@@ -189,8 +189,8 @@ importers:
         specifier: ^0.3.0
         version: 0.3.0
       '@marianmeres/interpolate':
-        specifier: ^1.3.0
-        version: 1.3.0
+        specifier: ^1.5.0
+        version: 1.5.0
       '@marianmeres/parse-boolean':
         specifier: ^2.2.0
         version: 2.2.0
@@ -286,8 +286,8 @@ packages:
     resolution: {integrity: sha512-OK3xvNWTXZ41hWBarHA/wctNrpJgdNcBspMHHAaWcmrFIdIde3cuKQzagls9NT/5V7Ds43s24BxhBvUnH9pdXg==}
     engines: {node: '>=24.12'}
 
-  '@marianmeres/interpolate@1.3.0':
-    resolution: {integrity: sha512-bhJpJEFzumymz8PJdV2JnczuXBBVPd+t0XW9HHYfoSEj1RKDBOPsniZBaHsFfaWzZfV4RGmB0YGCDuy2A6YVKw==}
+  '@marianmeres/interpolate@1.5.0':
+    resolution: {integrity: sha512-ZU8Iu4mtH0T7Yt0ZEsMj6xW53WWF5vKgGjeFoR0Yjl8uP/NY1u76OUnytj0/qmXkxULe8o/Bm7yvdYbS3Czbjg==}
 
   '@marianmeres/parse-boolean@2.2.0':
     resolution: {integrity: sha512-nYcfw63FBZxZAh5uP5E/VQxLBQeF6zUOQuTfvcuGcZZw31jtvfv/YzRGleE5B5/zmCADwd1sre7lR1jNzcEeJg==}
@@ -484,7 +484,7 @@ snapshots:
 
   '@marianmeres/cli-status-line@0.3.0': {}
 
-  '@marianmeres/interpolate@1.3.0': {}
+  '@marianmeres/interpolate@1.5.0': {}
 
   '@marianmeres/parse-boolean@2.2.0': {}
 
