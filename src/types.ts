@@ -199,12 +199,7 @@ export interface LedgerState {
  *   in the ledger.
  */
 export type PlanStatus =
-	| "pending"
-	| "retry"
-	| "sent"
-	| "gave-up"
-	| "data-error"
-	| "unknown";
+	"pending" | "retry" | "sent" | "gave-up" | "data-error" | "unknown";
 
 /** One recipient's place in a {@link Plan}. */
 export interface PlanItem {
