@@ -44,7 +44,7 @@ export function planCampaign(
 		const rec = ledger.records.get(recipient.email);
 		const attempts = rec?.errors.length ?? 0;
 		const item: PlanItem = { recipient, status: "pending", attempts };
-		if (attempts > 0) item.lastError = rec!.errors[attempts - 1].error;
+		if (rec && attempts > 0) item.lastError = rec.errors[attempts - 1].error;
 
 		if (rec?.sent) {
 			item.status = "sent";

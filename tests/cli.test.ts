@@ -375,7 +375,7 @@ test("cli send: confirmation — non-tty without -y refuses; interactive 'no' ab
 
 test("cli send: failures → exit 1, retried on re-run, gave up after MAX_ATTEMPTS", async () => {
 	const { dir, cleanup } = await makeCampaignDir({
-		env: SMTP_ENV + "MAX_ATTEMPTS=2\n",
+		env: `${SMTP_ENV}MAX_ATTEMPTS=2\n`,
 		recipients: "EMAIL,NAME\na@x.com,Alice\n",
 	});
 	try {
@@ -467,7 +467,7 @@ test("cli send: config problems fail before the prompt and before any transport"
 		recipients: "EMAIL,NAME\na@x.com,\nb@x.com,Bob\n",
 	});
 	const badBool = await makeCampaignDir({
-		env: SMTP_ENV + "PREVENT_THREADING=maybe\n",
+		env: `${SMTP_ENV}PREVENT_THREADING=maybe\n`,
 	});
 	try {
 		let h = makeIo({ isInteractive: () => true });

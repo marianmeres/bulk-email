@@ -347,17 +347,19 @@ function formatCounts(plan: Plan): string {
 
 function formatItemDetail(item: PlanItem): string {
 	switch (item.status) {
-		case "sent":
-			return `${shortTs(item.sentEntry!.ts)}  ${item.sentEntry!.subject ?? ""}`.trimEnd();
+		case "sent": {
+			const entry = item.sentEntry;
+			return entry ? `${shortTs(entry.ts)}  ${entry.subject ?? ""}`.trimEnd() : "";
+		}
 		case "retry":
 		case "gave-up":
 			return `${item.attempts}× error: ${item.lastError ?? ""}`;
 		case "data-error":
-			return `empty: ${item.emptyVariables!.join(", ")}`;
-		case "unknown":
-			return `interrupted mid-send ${shortTs(
-				item.danglingEntry!.ts,
-			)} — check your Sent folder, then delete or fix its lines in log.jsonl`;
+			return `empty: ${(item.emptyVariables ?? []).join(", ")}`;
+		case "unknown": {
+			const when = item.danglingEntry ? ` ${shortTs(item.danglingEntry.ts)}` : "";
+			return `interrupted mid-send${when} — check your Sent folder, then delete or fix its lines in log.jsonl`;
+		}
 		default:
 			return "";
 	}
@@ -535,8 +537,8 @@ async function handleSend(parsed: ParsedArgs, io: ResolvedIo): Promise<number> {
 	const queue = selectQueue(plan, { only, limit });
 
 	// Everything that can be wrong with the config fails here, before the prompt.
-	let smtp: NodemailerTransportOptions | undefined;
-	if (!dryRun) smtp = resolveSmtpOptions(env);
+	// Defined exactly when this is a real run, so it doubles as the dry-run switch below.
+	const smtp = dryRun ? undefined : resolveSmtpOptions(env);
 	if (!settings.from && queue.length > 0) {
 		throw new ConfigError(
 			"sender is required: set SMTP_FROM in .env or the environment",
@@ -570,7 +572,7 @@ async function handleSend(parsed: ParsedArgs, io: ResolvedIo): Promise<number> {
 		return 0;
 	}
 
-	const via = dryRun ? "the mock transport (dry run)" : `${smtp!.host}:${smtp!.port}`;
+	const via = smtp ? `${smtp.host}:${smtp.port}` : "the mock transport (dry run)";
 	const what = `${plural(queue.length, "email")} as "${settings.from}" via ${via}`;
 	if (!dryRun && parsed.yes !== true) {
 		if (!io.isInteractive()) {
@@ -588,7 +590,7 @@ async function handleSend(parsed: ParsedArgs, io: ResolvedIo): Promise<number> {
 		);
 	}
 
-	const transport = dryRun ? createMockTransport() : io.createTransport(smtp!);
+	const transport = smtp ? io.createTransport(smtp) : createMockTransport();
 
 	// Status line + per-recipient transcript above it.
 	const line = io.statusLine({

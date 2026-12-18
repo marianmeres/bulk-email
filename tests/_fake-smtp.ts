@@ -38,7 +38,7 @@ export async function startFakeSmtp(): Promise<FakeSmtpServer> {
 		sockets.add(socket);
 		socket.setEncoding("utf8");
 		const write = (s: string) => {
-			if (!socket.destroyed) socket.write(s + "\r\n");
+			if (!socket.destroyed) socket.write(`${s}\r\n`);
 		};
 		let buf = "";
 		let inData = false;

@@ -141,7 +141,7 @@ export async function loadLedger(dir: string): Promise<LedgerState> {
 export function createLedgerAppender(dir: string): (entry: LedgerEntry) => Promise<void> {
 	const path = join(resolve(dir), CAMPAIGN_FILES.ledger);
 	return async (entry: LedgerEntry): Promise<void> => {
-		await appendFile(path, serializeLedgerEntry(entry) + "\n");
+		await appendFile(path, `${serializeLedgerEntry(entry)}\n`);
 	};
 }
 
@@ -170,10 +170,9 @@ export async function loadCampaignEnv(
 	options: LoadCampaignEnvOptions = {},
 ): Promise<EnvGetter> {
 	const processEnv = options.processEnv ?? ((key: string) => process.env[key]);
-	const explicit = options.envFile !== undefined;
-	const path = explicit
-		? resolve(options.envFile!)
-		: join(resolve(dir), CAMPAIGN_FILES.env);
+	const { envFile } = options;
+	const explicit = envFile !== undefined;
+	const path = explicit ? resolve(envFile) : join(resolve(dir), CAMPAIGN_FILES.env);
 
 	let fileEnv: Record<string, string> = {};
 	try {
